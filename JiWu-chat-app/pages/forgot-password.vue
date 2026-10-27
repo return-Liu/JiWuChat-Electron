@@ -1,39 +1,54 @@
 ﻿<template>
   <div
     :class="['forgot-password-container', { 'electron-mode': isElectronEnv }]"
-    @keyup.enter="handleVerifySubmit"
+    @keyup.enter="handleEnterKey"
   >
     <!-- ===== 桌面端：QQ 式简洁找回密码 ===== -->
     <div v-if="isElectronEnv" class="electron-forgot">
       <div class="electron-brand">
-        <img src="../public/logo.png" alt="" class="electron-logo" />
+        <img src="../public/jiwuchat-elctron.png" alt="" class="electron-logo" />
         <h1 class="electron-title">找回密码</h1>
+        <p class="electron-subtitle">验证注册邮箱，重设你的登录密码</p>
       </div>
 
       <!-- 步骤 0：验证邮箱 -->
       <template v-if="activeStep === 0">
         <div class="electron-field">
+          <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6Zm2 .4V18h14V6.4l-6.4 4.2a2 2 0 0 1-2.2 0L5 6.4ZM6.7 6l5.3 3.5L17.3 6H6.7Z"
+              fill="currentColor"
+            />
+          </svg>
           <input
             v-model="verifyForm.email"
             type="email"
             class="electron-input"
-            placeholder="注册邮箱"
+            placeholder="请输入注册邮箱"
+            autocomplete="email"
             :disabled="loading"
             @blur="validateEmailFormat"
           />
         </div>
 
         <div v-if="isEmailValid && verifyForm.email.trim() !== ''" class="electron-field">
+          <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 2 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6l-8-4Zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm3.5 9h-7v-1c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3v1Z"
+              fill="currentColor"
+            />
+          </svg>
           <input
             v-model="verifyForm.verificationCode"
             type="text"
             class="electron-input"
-            placeholder="6位验证码"
+            placeholder="请输入6位验证码"
             maxlength="6"
+            inputmode="numeric"
             :disabled="loading"
           />
           <span
-            class="electron-code-btn"
+            class="electron-field-code"
             :class="{ disabled: verificationBtnDisabled || loading }"
             @click="handleSendCodeClick(true)"
           >
@@ -42,34 +57,48 @@
         </div>
 
         <button class="electron-submit-btn" :disabled="loading" @click="handleVerifySubmit">
-          验证并继续
+          {{ loading ? "验证中..." : "验证并继续" }}
         </button>
       </template>
 
       <!-- 步骤 1：重置密码 -->
       <template v-else-if="activeStep === 1">
         <div class="electron-field">
+          <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"
+              fill="currentColor"
+            />
+          </svg>
           <input
             v-model="resetForm.newPassword"
             type="password"
             class="electron-input"
-            placeholder="新密码"
+            placeholder="请设置新密码（8位以上）"
+            autocomplete="new-password"
             :disabled="loading"
           />
         </div>
 
         <div class="electron-field">
+          <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"
+              fill="currentColor"
+            />
+          </svg>
           <input
             v-model="resetForm.confirmPassword"
             type="password"
             class="electron-input"
-            placeholder="确认新密码"
+            placeholder="请再次输入新密码"
+            autocomplete="new-password"
             :disabled="loading"
           />
         </div>
 
         <button class="electron-submit-btn" :disabled="loading" @click="handleResetSubmit">
-          确认重置密码
+          {{ loading ? "提交中..." : "确认重置密码" }}
         </button>
       </template>
 
@@ -104,12 +133,12 @@
         >
           <a-form-item prop="email">
             <a-input
-              v-model="verifyForm.email"
+              :value="verifyForm.email"
               placeholder="请输入您的注册邮箱"
-              :prefix-icon="Message"
               size="large"
               class="input-item"
               :disabled="loading"
+              @update:value="verifyForm.email = $event"
             />
           </a-form-item>
 
@@ -118,12 +147,12 @@
             prop="verificationCode"
           >
             <a-input
-              v-model="verifyForm.verificationCode"
+              :value="verifyForm.verificationCode"
               placeholder="请输入6位验证码"
-              :prefix-icon="Key"
               size="large"
               class="input-item"
               :disabled="loading"
+              @update:value="verifyForm.verificationCode = $event"
             >
               <template #suffix>
                 <span
@@ -160,28 +189,24 @@
           @submit.prevent
         >
           <a-form-item prop="newPassword">
-            <a-input
-              v-model="resetForm.newPassword"
-              type="password"
+            <a-input-password
+              :value="resetForm.newPassword"
               placeholder="请设置新密码"
-              :prefix-icon="Lock"
               size="large"
-              show-password
               class="input-item"
               :disabled="loading"
+              @update:value="resetForm.newPassword = $event"
             />
           </a-form-item>
 
           <a-form-item prop="confirmPassword">
-            <a-input
-              v-model="resetForm.confirmPassword"
-              type="password"
+            <a-input-password
+              :value="resetForm.confirmPassword"
               placeholder="请再次输入新密码"
-              :prefix-icon="Lock"
               size="large"
-              show-password
               class="input-item"
               :disabled="loading"
+              @update:value="resetForm.confirmPassword = $event"
             />
           </a-form-item>
 
@@ -229,7 +254,6 @@ import { getErrorMessage } from "../untils/errorMessage";
 import { ref, watch, onMounted, toRef } from "vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
-import { LockOutlined, MessageOutlined, KeyOutlined } from "@ant-design/icons-vue";
 import request from "../untils/request";
 import { useEmailVerification } from "../composables/useEmailVerification";
 import { isElectron } from "../untils/electronHelper";
@@ -321,14 +345,33 @@ const resetRules = {
   ],
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const handleVerifySubmit = async () => {
-  const valid = await verifyFormRef.value?.validate().catch(() => false);
-  if (!valid) return;
+  // 桌面端用原生 input，没有 a-form 可校验，这里手动校验
+  if (isElectronEnv.value) {
+    const email = verifyForm.value.email.trim();
+    if (!email) {
+      message.warning("请输入注册邮箱");
+      return;
+    }
+    if (!EMAIL_REGEX.test(email)) {
+      message.warning("请输入正确的邮箱格式");
+      return;
+    }
+    if (!/^\d{6}$/.test(verifyForm.value.verificationCode)) {
+      message.warning("请输入6位邮箱验证码");
+      return;
+    }
+  } else {
+    const valid = await verifyFormRef.value?.validate().catch(() => false);
+    if (!valid) return;
+  }
 
   loading.value = true;
   try {
-    const respnse = await request.post("/auth/verify-reset-code", verifyForm.value);
-    message.success(respnse.data.message);
+    const response = await request.post("/auth/verify-reset-code", verifyForm.value);
+    message.success(response.data?.message || "验证成功");
     activeStep.value = 1;
   } catch (err: any) {
     message.error(getErrorMessage(err, "验证失败"));
@@ -338,8 +381,19 @@ const handleVerifySubmit = async () => {
 };
 
 const handleResetSubmit = async () => {
-  const valid = await resetFormRef.value?.validate().catch(() => false);
-  if (!valid) return;
+  if (isElectronEnv.value) {
+    if (!resetForm.value.newPassword || resetForm.value.newPassword.length < 8) {
+      message.warning("密码至少 8 位");
+      return;
+    }
+    if (resetForm.value.confirmPassword !== resetForm.value.newPassword) {
+      message.warning("两次输入的密码不一致");
+      return;
+    }
+  } else {
+    const valid = await resetFormRef.value?.validate().catch(() => false);
+    if (!valid) return;
+  }
 
   loading.value = true;
   try {
@@ -347,7 +401,7 @@ const handleResetSubmit = async () => {
       ...verifyForm.value,
       newPassword: resetForm.value.newPassword,
     });
-    message.success(response.data.data.message);
+    message.success(response.data?.message || "密码重置成功");
     activeStep.value = 2;
   } catch (err: any) {
     message.error(getErrorMessage(err, "重置失败"));
@@ -356,11 +410,17 @@ const handleResetSubmit = async () => {
   }
 };
 
+/** 回车提交：按当前步骤分派，避免重置密码步骤误触发验证码校验 */
+const handleEnterKey = () => {
+  if (activeStep.value === 0) handleVerifySubmit();
+  else if (activeStep.value === 1) handleResetSubmit();
+};
+
 const goToLogin = () => router.push("/login");
 </script>
 
 <style scoped lang="scss">
-/* ===== 桌面端：极物聊天品牌找回密码 ===== */
+/* ===== 桌面端：与登录/注册一致的品牌风格 ===== */
 .electron-forgot {
   --brand-900: #4c1d95;
   --brand-700: #6d28d9;
@@ -368,67 +428,96 @@ const goToLogin = () => router.push("/login");
   --brand-400: #a78bfa;
   --brand-100: #ede9fe;
   --brand-50: #f5f3ff;
-  --ink-900: #2e1065;
-  --ink-700: #3b2f63;
-  --ink-500: #6b5b95;
-  --ink-300: #a99ccb;
+  --ink-900: #000000;
+  --ink-700: #1a1a1a;
+  --ink-500: #333333;
+  --ink-300: #999999;
 
   width: 100%;
-  height: 100vh;
+  max-width: 360px;
+  margin: 0 auto;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 26px 34px 20px;
+  justify-content: center;
+  padding: 0;
   box-sizing: border-box;
   background: var(--card-bg);
-  overflow-y: auto;
 }
 
 .electron-brand {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 26px;
+  margin-bottom: 16px;
 
   .electron-logo {
-    width: 52px;
-    height: 52px;
+    width: 56px;
+    height: 56px;
     object-fit: contain;
     border-radius: 14px;
-    margin-bottom: 12px;
-    box-shadow: 0 6px 18px rgba(109, 40, 217, 0.16);
+    margin-bottom: 10px;
+    background: var(--bg-tertiary);
+    box-shadow: 0 4px 14px rgba(139, 92, 246, 0.18);
   }
 
   .electron-title {
-    font-size: 20px;
+    font-size: 22px;
     font-weight: 700;
     color: var(--ink-900);
-    margin: 0;
+    margin: 0 0 6px 0;
     letter-spacing: 1px;
+  }
+
+  .electron-subtitle {
+    font-size: 12px;
+    color: var(--ink-500);
+    margin: 0;
+    letter-spacing: 2px;
+    font-weight: 400;
   }
 }
 
 .electron-field {
   width: 100%;
-  height: 42px;
+  height: 48px;
   display: flex;
   align-items: center;
-  border: 1px solid #e4dcf7;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.85);
-  margin-bottom: 14px;
-  padding: 0 16px;
+  gap: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-tertiary);
+  margin-bottom: 10px;
+  padding: 0 14px;
   box-sizing: border-box;
-  transition: all 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 
   &:hover {
-    border-color: var(--brand-400);
+    border-color: #c4b5fd;
+    background: var(--card-bg);
   }
 
   &:focus-within {
-    border-color: var(--brand-700);
+    border-color: var(--brand-500);
     background: var(--card-bg);
-    box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
+  }
+
+  .electron-field-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: #b8b8b8;
+    transition: color 0.2s ease;
+  }
+
+  &:focus-within .electron-field-icon {
+    color: var(--brand-500);
   }
 
   .electron-input {
@@ -439,16 +528,18 @@ const goToLogin = () => router.push("/login");
     background: transparent;
     font-size: 14px;
     color: var(--ink-700);
-    text-align: center;
+    text-align: left;
+    min-width: 0;
 
     &::placeholder {
       color: var(--ink-300);
-      text-align: center;
+      text-align: left;
+      font-weight: 400;
     }
   }
 
-  .electron-code-btn {
-    margin-left: 8px;
+  .electron-field-code {
+    margin-left: 4px;
     font-size: 13px;
     color: var(--brand-700);
     cursor: pointer;
@@ -469,48 +560,57 @@ const goToLogin = () => router.push("/login");
 
 .electron-submit-btn {
   width: 100%;
-  height: 42px;
+  height: 48px;
   border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, var(--brand-500) 0%, #6366f1 100%);
+  border-radius: 10px;
+  background: var(--brand-500);
   color: #ffffff;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
   margin-top: 6px;
   letter-spacing: 2px;
-  box-shadow: 0 6px 18px rgba(109, 40, 217, 0.28);
-  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(139, 92, 246, 0.28);
+  transition:
+    background 0.2s ease,
+    box-shadow 0.2s ease,
+    transform 0.1s ease,
+    opacity 0.2s ease;
 
   &:hover:not(:disabled) {
-    box-shadow: 0 8px 24px rgba(109, 40, 217, 0.38);
-    transform: translateY(-1px);
+    background: var(--brand-700);
+    box-shadow: 0 6px 16px rgba(109, 40, 217, 0.34);
   }
 
   &:active:not(:disabled) {
-    box-shadow: 0 4px 12px rgba(109, 40, 217, 0.3);
-    transform: translateY(0);
+    background: var(--brand-900);
+    transform: translateY(1px);
+    box-shadow: 0 2px 8px rgba(76, 29, 149, 0.3);
   }
 
   &:disabled {
-    opacity: 0.6;
+    opacity: 0.5;
     cursor: not-allowed;
+    background: var(--brand-400);
+    box-shadow: none;
   }
 }
 
 .electron-links {
   display: flex;
   align-items: center;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 10px;
 
   .electron-link {
     font-size: 13px;
-    color: var(--brand-700);
+    color: var(--text-primary);
     cursor: pointer;
     transition: color 0.2s ease;
 
     &:hover {
-      color: var(--brand-900);
+      color: var(--text-primary);
+      text-decoration: underline;
     }
   }
 }
@@ -543,31 +643,31 @@ const goToLogin = () => router.push("/login");
 
 .forgot-password-container {
   width: 100%;
-  height: 100%;
+  height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   position: relative;
   padding: 0 20px;
-  background: var(--card-bg);
+  background: #f7f9fc;
   flex-direction: column;
-  overflow: auto;
+  overflow: hidden;
 
   &.electron-mode {
+    flex: 1;
+    min-height: 0;
+    height: auto;
     padding: 0;
-    background: transparent;
-    align-items: flex-start;
+    background: #ffffff;
+    align-items: stretch;
     justify-content: flex-start;
-
-    .forgot-password-wrapper {
-      margin-top: 40px;
-    }
+    overflow: hidden;
   }
 }
 
 .forgot-password-wrapper {
-  width: 400px;
-  padding: 40px;
+  width: 500px;
+  padding: 48px 44px 40px;
   background: var(--card-bg);
   border-radius: 20px;
   border: 1px solid var(--border-color);
@@ -588,9 +688,9 @@ const goToLogin = () => router.push("/login");
 
 .forgot-password-header {
   text-align: center;
-  margin-bottom: 24px;
+  margin-bottom: 28px;
   h2 {
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 700;
     color: #1677ff;
     margin: 0 0 6px 0;
@@ -617,15 +717,51 @@ const goToLogin = () => router.push("/login");
     margin-bottom: 20px;
   }
   :deep(.ant-input) {
-    height: 46px;
+    height: 42px;
     border-radius: 12px;
     border: 1px solid #e5e6eb;
     background: var(--card-bg);
+    font-size: 14px;
+    text-align: center;
     box-shadow: none;
+
+    &::placeholder {
+      text-align: center;
+    }
   }
   :deep(.ant-input:focus) {
     border-color: #1677ff;
-    box-shadow: none;
+    box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.08);
+  }
+  :deep(.ant-input-affix-wrapper) {
+    height: 42px;
+    border-radius: 12px;
+    border: 1px solid #e5e6eb;
+    background: var(--card-bg);
+    padding: 0 11px;
+
+    &:hover {
+      border-color: #4f9eff;
+    }
+
+    &:focus,
+    &:focus-within {
+      border-color: #1677ff;
+      box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.08);
+    }
+
+    .ant-input {
+      height: auto;
+      border: none;
+      box-shadow: none;
+      text-align: left;
+    }
+  }
+
+  /* 聚焦态由组件类控制，必须写完整选择器，不能用 &-focused 拼接 */
+  :deep(.ant-input-affix-wrapper-focused) {
+    border-color: #1677ff;
+    box-shadow: 0 0 0 4px rgba(22, 119, 255, 0.08);
   }
   .verification-text {
     font-size: 14px;
@@ -639,9 +775,9 @@ const goToLogin = () => router.push("/login");
   }
   .submit-btn {
     width: 100%;
-    height: 46px;
+    height: 42px;
     border-radius: 12px;
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 600;
     background: #1677ff;
     border: none;

@@ -77,19 +77,6 @@
         <span v-else>登录中...</span>
       </button>
 
-      <!-- 服务协议 -->
-      <label class="electron-agreement">
-        <input v-model="agreedToTerms" type="checkbox" />
-        <span class="electron-agreement-text">
-          已阅读并同意
-          <a class="electron-agreement-link" @click.prevent="openAgreement('service')">服务协议</a>
-          和
-          <a class="electron-agreement-link" @click.prevent="openAgreement('privacy')"
-            >极物聊天保护指引</a
-          >
-        </span>
-      </label>
-
       <div class="electron-links">
         <span class="electron-link" @click="router.push('/register')">注册账号</span>
       </div>
@@ -246,8 +233,6 @@ const showPassword = ref(false);
 // 记住密码 / 自动登录
 const rememberPassword = ref(false);
 const autoLogin = ref(false);
-// 服务协议勾选
-const agreedToTerms = ref(false);
 
 const handleEnterSubmit = () => {
   handleLogin();
@@ -340,12 +325,6 @@ const validateForm = (): boolean => {
 const handleLogin = async () => {
   if (!validateForm()) return;
   if (loading.value) return;
-
-  // 服务协议校验（仅桌面端需要）
-  if (isElectronEnv.value && !agreedToTerms.value) {
-    message.warning("请先阅读并同意服务协议和极物聊天保护指引");
-    return;
-  }
 
   loading.value = true;
 
@@ -447,12 +426,6 @@ const handleLoginAfterVerification = async (captchaResult: any) => {
   await doLogin(captchaResult);
 };
 
-// ===== 服务协议 =====
-const openAgreement = (type: "service" | "privacy") => {
-  // 打开协议页面（暂用提示，后续可跳转到协议详情页）
-  message.info(type === "service" ? "服务协议" : "极物聊天保护指引");
-};
-
 const handleCaptchaError = (error: any) => {
   console.error("验证码错误:", error);
   loading.value = false;
@@ -521,7 +494,8 @@ onBeforeUnmount(() => {
   width: 100%;
   max-width: 360px;
   margin: 0 auto;
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -535,14 +509,14 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 
   .electron-logo {
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
     object-fit: contain;
-    border-radius: 16px;
-    margin-bottom: 14px;
+    border-radius: 14px;
+    margin-bottom: 10px;
     background: var(--bg-tertiary); /* 扁平占位 */
     box-shadow: 0 4px 14px rgba(139, 92, 246, 0.18);
   }
@@ -574,7 +548,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-tertiary);
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   padding: 0 14px;
   box-sizing: border-box;
   transition:
@@ -657,7 +631,7 @@ onBeforeUnmount(() => {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  margin-top: 8px;
+  margin-top: 6px;
   letter-spacing: 2px;
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.28);
   transition:
@@ -690,7 +664,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 
   .electron-checkbox {
     display: flex;
@@ -710,47 +684,11 @@ onBeforeUnmount(() => {
   }
 }
 
-.electron-agreement {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 12px;
-  font-size: 12px;
-  color: var(--ink-500);
-  cursor: pointer;
-  user-select: none;
-
-  input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-    margin-top: 1px;
-    cursor: pointer;
-    accent-color: var(--brand-500);
-    flex-shrink: 0;
-  }
-
-  .electron-agreement-text {
-    line-height: 1.5;
-  }
-
-  .electron-agreement-link {
-    color: var(--text-primary);
-    cursor: pointer;
-    text-decoration: none;
-
-    &:hover {
-      color: var(--text-primary);
-      text-decoration: underline;
-    }
-  }
-}
-
 .electron-links {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 10px;
 
   .electron-link {
     font-size: 13px;
@@ -779,11 +717,14 @@ onBeforeUnmount(() => {
   overflow: hidden;
 
   &.electron-mode {
+    flex: 1;
+    min-height: 0;
+    height: auto;
     padding: 0;
-    background: transparent;
-    align-items: flex-start;
+    background: #ffffff;
+    align-items: stretch;
     justify-content: flex-start;
-    min-height: auto;
+    overflow: hidden;
   }
 }
 

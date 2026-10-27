@@ -245,6 +245,21 @@
                   <span>登录于 {{ device.loginTime }}</span>
                   <i class="meta-dot"></i>
                   <span>{{ device.location }}</span>
+                  <template v-if="device.isCurrentDevice">
+                    <i class="meta-dot"></i>
+                    <button
+                      class="locate-link"
+                      :disabled="locating"
+                      title="如果这条登录位置不是你此刻所在的城市，可用系统定位同步一次"
+                      @click="locateCurrentDevice"
+                    >
+                      {{
+                        locating
+                          ? "正在同步你所在的位置…"
+                          : "登录位置与实际不符？同步我所在的实时位置"
+                      }}
+                    </button>
+                  </template>
                 </div>
               </div>
 
@@ -328,6 +343,12 @@ import { useDynamicThemeVars } from "../../composables/useDynamicThemeVars";
 import { message, Modal } from "ant-design-vue";
 import request from "../../untils/request";
 import {
+  isElectron,
+  onOAuthCallback,
+  openLocationSettings,
+  openOAuthWindow,
+} from "../../untils/electronHelper";
+import {
   EditOutlined,
   UserOutlined,
   SafetyCertificateOutlined,
@@ -380,6 +401,21 @@ const passwordMask = computed(() => "••••••••");
 // ========== QQ绑定 ==========
 const isQQBound = ref(false);
 const qqBindingLoading = ref(false);
+// Electron 授权窗口的回调注销函数
+const disposeQQOAuth = ref<(() => void) | undefined>(undefined);
+
+/** 浏览器弹窗场景：绑定页通过 postMessage 回传结果 */
+const handleQQBindMessage = (event: MessageEvent) => {
+  if (!event.data || event.data.type !== "qq-bind-result") return;
+  qqBindingLoading.value = false;
+  if (event.data.success) {
+    isQQBound.value = true;
+    message.success("QQ 绑定成功");
+    fetchQQBindingStatus();
+  } else {
+    message.error(event.data.error || "QQ 绑定失败，请重试");
+  }
+};
 
 // ========== 安全评分 ==========
 const securityItems = computed(() => [
@@ -665,10 +701,30 @@ const handleChangeEmail = () => {
   message.info("修改邮箱功能开发中");
 };
 
-const handleBindQQ = () => {
+const handleBindQQ = async () => {
   qqBindingLoading.value = true;
-  const backendUrl = process.env.NUXT_PUBLIC_API_BASE_URL || "http://localhost:8080";
-  window.location.href = `${backendUrl}/auth/qq/bind`;
+  const backendUrl =
+    (typeof window !== "undefined" && localStorage.getItem("api-url")) ||
+    process.env.NUXT_PUBLIC_API_BASE_URL ||
+    "http://localhost:8080";
+  const bindUrl = `${backendUrl}/auth/qq/bind`;
+
+  // Electron：用独立授权窗口，主窗口保持不跳转，扫码完成后由 IPC 回传结果
+  if (isElectron()) {
+    const result = await openOAuthWindow(bindUrl);
+    if (!result.success) {
+      qqBindingLoading.value = false;
+      message.error(result.error || "打开 QQ 授权窗口失败");
+    }
+    return;
+  }
+
+  // 浏览器：新开窗口完成授权，结果由回调页 postMessage 回传
+  const oauthWin = window.open(bindUrl, "qq-bind", "width=800,height=650");
+  if (!oauthWin) {
+    qqBindingLoading.value = false;
+    message.error("QQ 授权窗口被拦截，请允许弹出窗口后重试");
+  }
 };
 
 const handleUnbindQQ = () => {
@@ -689,6 +745,157 @@ const handleUnbindQQ = () => {
     },
   });
 };
+
+// ========== 精确位置 ==========
+const GEO_LOCATION_KEY = "geo-location-enabled";
+const locating = ref(false);
+
+/** 用户是否同意过开启精确定位（同意过就不再打扰） */
+const isGeoEnabled = (): boolean => {
+  try {
+    return localStorage.getItem(GEO_LOCATION_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+
+/** 读取浏览器/Electron 的定位权限状态 */
+const getGeoPermission = async (): Promise<PermissionState | "unsupported"> => {
+  try {
+    if (!navigator.permissions?.query) return "unsupported";
+    const status = await navigator.permissions.query({ name: "geolocation" as PermissionName });
+    return status.state;
+  } catch {
+    return "unsupported";
+  }
+};
+
+/** 上报经纬度，后端 regeo 反解成区县/街道并写入当前设备 */
+const reportLocation = (position: GeolocationPosition) =>
+  request.post(
+    "/auth/location",
+    {
+      longitude: position.coords.longitude,
+      latitude: position.coords.latitude,
+    },
+    // 静默刷新时不弹轻提示，结果统一由弹窗呈现
+    { disableAutoMessage: true },
+  );
+
+/**
+ * 定位失败处理：先看真实权限状态，只有确实没允许才引导
+ * @param error 定位错误
+ */
+const handleGeoError = async (error: GeolocationPositionError) => {
+  console.warn(`定位失败 code=${error.code} message=${error.message}`);
+
+  const state = await getGeoPermission();
+
+  // 权限确实没给：引导一次
+  if (error.code === error.PERMISSION_DENIED && state !== "granted") {
+    Modal.confirm({
+      title: "需要允许定位",
+      content: isElectron()
+        ? "应用还没拿到定位权限，重新打开一次就好。"
+        : "浏览器里把「位置信息」打开，再点一次这里就能同步。",
+      okText: isElectron() ? "去打开" : "知道了",
+      cancelText: "下次吧",
+      onOk: async () => {
+        if (!isElectron()) return;
+        const result = await openLocationSettings();
+        if (!result.success) {
+          message.warning(result.error || "没能打开设置，稍后再点一次吧");
+        }
+      },
+    });
+    return;
+  }
+
+  if (error.code === error.TIMEOUT) {
+    message.warning("定位有点慢，稍后再点一次吧");
+    return;
+  }
+
+  // 权限已允许却拿不到坐标：是系统定位服务 / 定位源的问题，不再说“没允许”
+  message.warning(
+    state === "granted"
+      ? "权限没问题，是这台电脑还没把位置交给浏览器，打开系统定位后再试一次"
+      : "这次没拿到位置，过一会儿再试吧",
+  );
+};
+
+/**
+ * 真正发起定位并上报
+ * @param silent 已授权场景静默更新，不弹任何提示
+ */
+const requestGeoPosition = (silent = false) => {
+  locating.value = true;
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        const res: any = await reportLocation(position);
+        localStorage.setItem(GEO_LOCATION_KEY, "1");
+        // 拦截器返回 body：{ status, data: { location, message } }
+        const updated = res?.data?.location || "";
+        await fetchDevices();
+        if (!silent) {
+          message.success(updated ? `已同步为 ${updated}` : "位置已同步");
+        }
+      } catch (error: any) {
+        message.error(error?.response?.data?.message || "没保存成功，网络不太稳，稍后再点一次");
+      } finally {
+        locating.value = false;
+      }
+    },
+    (error) => {
+      locating.value = false;
+      void handleGeoError(error);
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
+};
+
+/** 点击「同步我所在的实时位置」：已开启定位就直接同步，不再打扰 */
+const locateCurrentDevice = async () => {
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+    message.warning("这台设备不支持定位");
+    return;
+  }
+
+  // 权限已经开着：直接同步，连成功提示都不弹
+  const state = await getGeoPermission();
+  requestGeoPosition(state === "granted" && isGeoEnabled());
+};
+
+/** 已授权过：进入安全中心时静默刷新位置，不再弹窗 */
+const silentRefreshLocation = async () => {
+  if (!isGeoEnabled()) return;
+  if (typeof navigator === "undefined" || !("geolocation" in navigator)) return;
+
+  // 权限被用户撤销后清掉开关，等下次手动点「精确位置」重新授权
+  const state = await getGeoPermission();
+  if (state === "prompt" || state === "denied") {
+    localStorage.removeItem(GEO_LOCATION_KEY);
+    return;
+  }
+
+  navigator.geolocation.getCurrentPosition(
+    async (position) => {
+      try {
+        await reportLocation(position);
+        await fetchDevices();
+      } catch {
+        // 静默失败，保留原位置
+      }
+    },
+    () => {
+      // 静默失败（系统定位关闭等），保留原位置
+    },
+    { enableHighAccuracy: false, timeout: 8000, maximumAge: 5 * 60 * 1000 },
+  );
+};
+
+
 
 const handleLogoutDevice = (device: MergedDevice) => {
   const extra =
@@ -751,6 +958,8 @@ onBeforeUnmount(() => {
     );
     batteryInstance = null;
   }
+  window.removeEventListener("message", handleQQBindMessage);
+  disposeQQOAuth.value?.();
 });
 
 onMounted(() => {
@@ -758,6 +967,21 @@ onMounted(() => {
   fetchUserInfo();
   fetchQQBindingStatus();
   fetchDevices();
+  // 授权过就静默刷新精确位置，不再打扰用户
+  silentRefreshLocation();
+
+  // 浏览器弹窗场景的结果回传
+  window.addEventListener("message", handleQQBindMessage);
+
+  // Electron 授权窗口场景的结果回传
+  const dispose = onOAuthCallback((data) => {
+    if (!data?.bindSuccess) return;
+    qqBindingLoading.value = false;
+    isQQBound.value = true;
+    message.success("QQ 绑定成功");
+    fetchQQBindingStatus();
+  });
+  disposeQQOAuth.value = dispose;
 });
 </script>
 
@@ -1335,6 +1559,29 @@ onMounted(() => {
   flex-shrink: 0;
 }
 
+/* 位置不准时的行内校正入口：弱化为文字链接，不抢「当前设备」的视觉 */
+.locate-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #007aff;
+  cursor: pointer;
+  white-space: normal;
+  text-align: left;
+  transition: opacity 0.15s ease;
+
+  &:hover:not(:disabled) {
+    text-decoration: underline;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}
+
 .device-action {
   flex-shrink: 0;
   display: flex;
@@ -1704,6 +1951,11 @@ onMounted(() => {
 
   .current-text {
     color: #fff;
+  }
+
+  /* 壁纸下蓝色链接对比不足，提亮一档 */
+  .locate-link {
+    color: #7cc4ff;
   }
 
   .session-badge,

@@ -35,14 +35,39 @@ const displayText = computed(() => {
   return "正在处理绑定结果...";
 });
 
+/**
+ * 绑定页通常是「安全中心」弹出的新窗口：
+ * 优先把结果 postMessage 给父窗口并自动关闭，父窗口收到后刷新绑定状态。
+ * @returns 是否已通知父窗口（非弹窗场景返回 false，走普通页面跳转）
+ */
+const notifyOpener = (success: boolean, payload: { location?: string; error?: string }): boolean => {
+  if (!window.opener || window.opener === window) return false;
+
+  const data = { type: "qq-bind-result", success, ...payload };
+  try {
+    window.opener.postMessage(data, window.location.origin);
+  } catch {
+    try {
+      window.opener.postMessage(data, "*");
+    } catch {
+      /* ignore */
+    }
+  }
+
+  setTimeout(() => window.close(), 800);
+  return true;
+};
+
 onMounted(() => {
   const bindSuccessParam = route.query.bind_success as string;
   const locationParam = route.query.location as string;
   const errorParam = route.query.error as string;
 
   if (errorParam) {
+    const errMsg = decodeURIComponent(errorParam);
     hasError.value = true;
-    statusMessage.value = decodeURIComponent(errorParam);
+    statusMessage.value = errMsg;
+    notifyOpener(false, { error: errMsg });
     return;
   }
 
@@ -50,10 +75,12 @@ onMounted(() => {
     bindSuccess.value = true;
     bindLocation.value = locationParam ? decodeURIComponent(locationParam) : "";
     statusMessage.value = "QQ账号绑定成功！";
+    if (notifyOpener(true, { location: bindLocation.value })) return;
     router.push("/message");
   } else {
     hasError.value = true;
     statusMessage.value = "绑定失败，请返回重试";
+    notifyOpener(false, { error: statusMessage.value });
   }
 });
 </script>

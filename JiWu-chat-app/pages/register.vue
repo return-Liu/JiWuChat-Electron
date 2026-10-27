@@ -139,19 +139,6 @@
         <span v-else>注册中...</span>
       </button>
 
-      <!-- 服务协议 -->
-      <label class="electron-agreement">
-        <input v-model="agreedToTerms" type="checkbox" />
-        <span class="electron-agreement-text">
-          已阅读并同意
-          <a class="electron-agreement-link" @click.prevent="openAgreement('service')">服务协议</a>
-          和
-          <a class="electron-agreement-link" @click.prevent="openAgreement('privacy')"
-            >极物聊天保护指引</a
-          >
-        </span>
-      </label>
-
       <div class="electron-links">
         <span class="electron-link" @click="router.push('/login')">已有账号？立即登录</span>
       </div>
@@ -335,9 +322,6 @@ const loading = ref(false);
 const showPassword = ref(false);
 const showConfirmPassword = ref(false);
 
-// 服务协议勾选
-const agreedToTerms = ref(false);
-
 const validateForm = (): boolean => {
   if (
     !registerForm.nickname.trim() ||
@@ -422,12 +406,6 @@ const handleRegister = async () => {
   if (!validateForm()) return;
   if (loading.value) return;
 
-  // 服务协议校验
-  if (!agreedToTerms.value) {
-    message.warning("请先阅读并同意服务协议和极物聊天保护指引");
-    return;
-  }
-
   loading.value = true;
   try {
     const response = await request.post("/auth/register", {
@@ -457,11 +435,6 @@ const handleRegister = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-// ===== 服务协议 =====
-const openAgreement = (type: "service" | "privacy") => {
-  message.info(type === "service" ? "服务协议" : "极物聊天保护指引");
 };
 
 const getStarStyle = (index: number) => {
@@ -520,7 +493,8 @@ onUnmounted(() => {
   width: 100%;
   max-width: 360px;
   margin: 0 auto;
-  min-height: 100vh;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -528,21 +502,21 @@ onUnmounted(() => {
   padding: 0;
   box-sizing: border-box;
   background: var(--card-bg); /* 纯白背景，无渐变 */
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 .electron-brand {
   display: flex;
   flex-direction: column;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 
   .electron-logo {
-    width: 56px;
-    height: 56px;
+    width: 52px;
+    height: 52px;
     object-fit: contain;
-    border-radius: 14px;
-    margin-bottom: 12px;
+    border-radius: 13px;
+    margin-bottom: 8px;
     background: var(--bg-tertiary); /* 扁平占位 */
     box-shadow: 0 4px 14px rgba(139, 92, 246, 0.18);
   }
@@ -575,7 +549,7 @@ onUnmounted(() => {
   border: 1px solid var(--border-color);
   border-radius: 10px;
   background: var(--bg-tertiary);
-  margin-bottom: 12px;
+  margin-bottom: 9px;
   padding: 0 14px;
   box-sizing: border-box;
   transition:
@@ -678,7 +652,7 @@ onUnmounted(() => {
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  margin-top: 8px;
+  margin-top: 6px;
   letter-spacing: 2px;
   box-shadow: 0 4px 12px rgba(139, 92, 246, 0.28);
   transition:
@@ -706,46 +680,10 @@ onUnmounted(() => {
   }
 }
 
-.electron-agreement {
-  width: 100%;
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 14px;
-  font-size: 12px;
-  color: var(--ink-500);
-  cursor: pointer;
-  user-select: none;
-
-  input[type="checkbox"] {
-    width: 14px;
-    height: 14px;
-    margin-top: 1px;
-    cursor: pointer;
-    accent-color: var(--brand-500);
-    flex-shrink: 0;
-  }
-
-  .electron-agreement-text {
-    line-height: 1.5;
-  }
-
-  .electron-agreement-link {
-    color: var(--text-primary);
-    cursor: pointer;
-    text-decoration: none;
-
-    &:hover {
-      color: var(--text-primary);
-      text-decoration: underline;
-    }
-  }
-}
-
 .electron-links {
   display: flex;
   align-items: center;
-  margin-top: 16px;
+  margin-top: 10px;
 
   .electron-link {
     font-size: 13px;
@@ -774,9 +712,12 @@ onUnmounted(() => {
   overflow: hidden;
 
   &.electron-mode {
+    flex: 1;
+    min-height: 0;
+    height: auto;
     padding: 0;
-    background: transparent;
-    align-items: flex-start;
+    background: #ffffff;
+    align-items: stretch;
     justify-content: flex-start;
     overflow: hidden;
 
