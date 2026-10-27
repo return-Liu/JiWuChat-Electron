@@ -334,10 +334,13 @@ export const refreshGroups = async (
         myGroupNickname: currentMember?.nickname || "",
         myGroupTags: currentMember?.tags || [],
         tags: groupData.tags || [],
-        // 群聊风险等级（QQ 式安全提醒，由后端举报聚合得出）
+        // 群聊风险等级（QQ 式安全提醒，由后端举报聚合 + 机器人审核得出）
         riskLevel: groupData.riskLevel || "normal",
         riskReportCount: groupData.riskReportCount || 0,
         riskReasons: groupData.riskReasons || [],
+        // 群封禁状态
+        status: groupData.status || "active",
+        banReason: groupData.banReason || null,
       };
 
       if (!newGroups.some((g) => g.id === groupId))

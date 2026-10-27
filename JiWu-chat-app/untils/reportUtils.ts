@@ -66,10 +66,14 @@ export async function submitReport(data: SubmitReportData): Promise<any> {
     description: data.description,
   };
 
+  // 联系人 ID 可能是 "group_1" / "53" 这类混合格式，后端只认数字 ID
+  const raw = String(data.contactId ?? "").trim().replace(/^group_/i, "");
+  const numericId = Number(raw);
+
   if (data.isGroup) {
-    payload.reportedGroupId = String(data.contactId);
+    payload.reportedGroupId = Number.isFinite(numericId) ? numericId : raw;
   } else {
-    payload.reportedUserId = String(data.contactId);
+    payload.reportedUserId = Number.isFinite(numericId) ? numericId : raw;
   }
 
   if (data.tempFiles && data.tempFiles.length > 0) {

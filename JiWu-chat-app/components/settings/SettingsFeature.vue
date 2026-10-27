@@ -92,6 +92,14 @@
         </div>
         <button class="action-btn" @click.stop="showUpdateLogsAdmin">管理</button>
       </div>
+
+      <div v-if="canManageModeration" class="setting-item">
+        <div class="item-info">
+          <span class="label">群聊内容安全</span>
+          <span class="desc">查看风险与审核结论，执行封禁 / 解封</span>
+        </div>
+        <button class="action-btn" @click.stop="showModerationAdmin">管理</button>
+      </div>
     </div>
 
     <!-- 精细化界面弹窗 -->
@@ -248,6 +256,9 @@ const ftSkeletonScreen = ref(true);
 // ===== 版本更新 =====
 const showUpdateLogs = () => router.push("/versions/latest");
 const showUpdateLogsAdmin = () => router.push("/admin-updatelogs");
+// 内容安全面板：权限以后端白名单（ADMIN_USER_IDS）为准，接口失败时回退到老的 id===1 判定
+const canManageModeration = ref(userStore.userId === 1);
+const showModerationAdmin = () => router.push("/admin-moderation");
 const checkVersion = async () => {
   try {
     const res = await request.get("/updatelogs/latest");
@@ -278,6 +289,16 @@ onMounted(async () => {
     }
   } catch {
     appVersion.value = "1.0.0";
+  }
+
+  // 内容安全面板入口：以后端管理员白名单为准
+  try {
+    const res: any = await request.get("/moderation/whoami", {
+      disableAutoMessage: true,
+    } as any);
+    canManageModeration.value = Boolean(res?.data?.isAdmin);
+  } catch {
+    canManageModeration.value = userStore.userId === 1;
   }
 
   if (typeof window !== "undefined") {

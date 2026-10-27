@@ -24,6 +24,12 @@
       </button>
     </div>
 
+    <!-- 群封禁提示：不可关闭，同时禁用输入 -->
+    <div v-if="isGroupBanned" class="group-risk-banner severe group-banned-banner">
+      <WarningFilled class="risk-banner-icon" />
+      <span class="risk-banner-text">{{ bannedTip }}</span>
+    </div>
+
     <!-- 群聊风险详情弹窗 -->
     <GroupRiskModal
       :visible="showRiskDetail"
@@ -184,7 +190,7 @@
       <!-- 消息输入区域组件 -->
       <MessageInputArea
         ref="messageInputAreaRef"
-        :readonly="props.readonly"
+        :readonly="props.readonly || isGroupBanned"
         :is-blocked="isBlocked"
         :i-blocked-them="iBlockedThem"
         :they-blocked-me="theyBlockedMe"
@@ -1127,6 +1133,19 @@ const currentRiskLevel = computed(() => {
   const c = activeContact.value;
   if (!c || !c.isGroup) return "normal";
   return c.riskLevel || "normal";
+});
+
+/** 当前群是否已被封禁（封禁后禁止发送消息） */
+const isGroupBanned = computed(() => {
+  const c = activeContact.value as any;
+  return Boolean(c?.isGroup && c?.status === "banned");
+});
+
+/** 封禁提示文案 */
+const bannedTip = computed(() => {
+  const c = activeContact.value as any;
+  if (!c?.isGroup || c?.status !== "banned") return "";
+  return c.banReason ? `该群聊已被封禁：${c.banReason}` : "该群聊已被封禁，暂时无法发送消息";
 });
 
 /** 是否展示风险横幅：群聊 + 有风险 + 未被用户关闭 */

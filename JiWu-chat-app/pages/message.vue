@@ -794,6 +794,8 @@ onUnmounted(async () => {
   websocketService.off("group_application_received", handleGroupApplicationReceived);
   websocketService.off("new_group_invitation", handleNewGroupInvitation);
   websocketService.off("group_member_joined", handleGroupMemberJoined);
+  websocketService.off("group_risk_updated", handleGroupRiskUpdated);
+  websocketService.off("group_status_updated", handleGroupStatusUpdated);
 
   // 清理活跃会话刷新节流定时器
   activeChatRefreshTimer.forEach((timer) => clearTimeout(timer));
@@ -1157,6 +1159,38 @@ const handleGroupMemberJoined = (data: any) => {
   }
 };
 
+/** 按群 ID 找到联系人下标（兼容 group_1 / 1 两种形态） */
+const findGroupContactIndex = (groupId: any): number => {
+  const target = String(groupId ?? "").replace(/^group_/, "");
+  if (!target) return -1;
+  return contacts.value.findIndex(
+    (c: any) => c.isGroup && String(c.id ?? "").replace(/^group_/, "") === target,
+  );
+};
+
+// 群风险实时更新：被举报后立即生效，无需刷新页面
+const handleGroupRiskUpdated = (data: any) => {
+  const idx = findGroupContactIndex(data?.groupId);
+  if (idx === -1) return;
+  contacts.value[idx] = {
+    ...contacts.value[idx],
+    riskLevel: data?.level || "normal",
+    riskReportCount: data?.reportCount || 0,
+    riskReasons: data?.reasons || [],
+  };
+};
+
+// 群封禁 / 解封实时同步
+const handleGroupStatusUpdated = (data: any) => {
+  const idx = findGroupContactIndex(data?.groupId);
+  if (idx === -1) return;
+  contacts.value[idx] = {
+    ...contacts.value[idx],
+    status: data?.status || "active",
+    banReason: data?.reason ?? null,
+  };
+};
+
 // 初始化 WebSocket 消息监听
 const initializeWebSocketMessageListener = () => {
   websocketService.on("private_message", handleRealtimeMessage);
@@ -1180,6 +1214,9 @@ const initializeWebSocketMessageListener = () => {
   websocketService.on("group_application_received", handleGroupApplicationReceived);
   // 被邀请入群 → 自动刷新联系人列表
   websocketService.on("new_group_invitation", handleNewGroupInvitation);
+  // 群风险 / 封禁状态实时更新
+  websocketService.on("group_risk_updated", handleGroupRiskUpdated);
+  websocketService.on("group_status_updated", handleGroupStatusUpdated);
 };
 
 // ==================== 联系人操作封装 ====================

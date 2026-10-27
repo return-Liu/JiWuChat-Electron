@@ -251,6 +251,15 @@ class WebSocketService {
       this.emit("group_application_received", data);
     });
 
+    // 群风险 / 封禁状态实时变化（被举报、机器人审核、封禁解封）
+    this.socket.on("group_risk_updated", (data) => {
+      this.emit("group_risk_updated", data);
+    });
+
+    this.socket.on("group_status_updated", (data) => {
+      this.emit("group_status_updated", data);
+    });
+
     // 好友相关事件
     this.socket.on("friend_request_sent", (data) => {
       this.emit("friend_request_sent", data);
