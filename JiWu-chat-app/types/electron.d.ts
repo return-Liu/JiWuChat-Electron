@@ -68,6 +68,9 @@ interface ElectronAPI {
     user: string | null;
     error: string | null;
     url: string;
+    // QQ 绑定流程回传
+    bindSuccess?: boolean;
+    location?: string | null;
   }) => void) => (() => void);
   onOAuthWindowClosed: (callback: () => void) => (() => void);
 
@@ -84,6 +87,9 @@ interface ElectronAPI {
 
   // 打开 Web 体验窗口
   openWebExperience: () => void;
+
+  // 打开系统定位权限设置页
+  openLocationSettings: () => Promise<{ success: boolean; error?: string }>;
 }
 
 declare global {

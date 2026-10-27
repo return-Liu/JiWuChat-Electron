@@ -124,4 +124,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   // 打开 Web 体验窗口（固定宽高）
   openWebExperience: () => ipcRenderer.invoke("open-web-experience"),
+
+  // 打开系统定位权限设置页
+  openLocationSettings: () => ipcRenderer.invoke("open-location-settings"),
 });

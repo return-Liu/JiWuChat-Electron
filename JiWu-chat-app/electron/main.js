@@ -9,6 +9,8 @@ const {
   net,
   Tray,
   Menu,
+  session,
+  shell,
 } = require("electron");
 const path = require("path");
 const { pathToFileURL } = require("url");
@@ -16,11 +18,40 @@ const isDev = process.env.NODE_ENV === "development";
 const fs = require("fs");
 const { initWindowManager, openWindow } = require("./windowManager");
 
+// ============= 忽略 stdout/stderr 管道断开（EPIPE）=============
+// 开发时若启动 Electron 的父进程（nodemon / concurrently / 终端）被关闭，
+// 其 stdout/stderr 管道会断开；此后任何日志写入（含 Node 自身发出的 warning，
+// 走 process.onWarning -> console.error）都会触发 EPIPE，表现为
+// “A JavaScript error occurred in the main process” 弹框。
+// 这里同时兜住「同步抛出」与「error 事件」两种形式，只吞掉 EPIPE，其它错误照常抛出。
+function guardBrokenPipe(stream) {
+  if (!stream || typeof stream.write !== "function") return;
+
+  const originalWrite = stream.write.bind(stream);
+  stream.write = (...args) => {
+    try {
+      return originalWrite(...args);
+    } catch (err) {
+      if (err && err.code === "EPIPE") return true; // 管道已断：假装写入成功
+      throw err;
+    }
+  };
+
+  stream.on("error", (err) => {
+    if (err && err.code === "EPIPE") return; // 忽略管道断开
+    throw err;
+  });
+}
+guardBrokenPipe(process.stdout);
+guardBrokenPipe(process.stderr);
+
 // ============= 应用身份标识（必须在创建任何窗口之前设置）=============
 // Windows 任务栏图标 / 右键菜单（JumpList）依赖 AppUserModelID 与快捷方式匹配。
-// 若设置过晚或缺失，任务栏会回退显示 electron.exe 的默认图标。
-// 该 ID 必须与 electron-builder 的 build.appId 完全一致（com.jiwu.chat）。
-app.setAppUserModelId("com.jiwu.chat");
+// 开发环境使用独立 ID（com.jiwu.chat.dev），避免 electron.exe 的默认图标经同一
+// AUMID 污染生产包（com.jiwu.chat）的图标缓存，导致安装后任务栏右键仍回退默认图标。
+// 生产 ID 必须与 electron-builder 的 build.appId 完全一致（com.jiwu.chat）。
+const APP_USER_MODEL_ID = isDev ? "com.jiwu.chat.dev" : "com.jiwu.chat";
+app.setAppUserModelId(APP_USER_MODEL_ID);
 // 设置应用名（影响部分系统 UI 显示，如任务管理器、通知）
 app.setName("极物聊天");
 
@@ -85,7 +116,7 @@ function buildAppUrl(route) {
 }
 
 // 开发环境下不在此处启用 electron-reload：
-// 1. Nuxt dev server（npm run dev）已负责前端代码的 HMR 热更新；
+// 1. Nuxt dev server（pnpm dev:web）已负责前端代码的 HMR 热更新；
 // 2. nodemon --watch electron 已负责主进程（electron/*.js）变化时自动重启 Electron。
 // 之前的 electron-reload + hardResetMethod:"exit" 会在任何文件变化时直接退出进程，
 // 导致桌面窗口白屏/闪退，故移除。
@@ -198,7 +229,7 @@ function setAppIcon(window) {
 
     // AppUserModelID 已在模块顶层设置（创建窗口前），此处仅兜底确保生效
     if (process.platform === "win32") {
-      app.setAppUserModelId("com.jiwu.chat");
+      app.setAppUserModelId(APP_USER_MODEL_ID);
     } else if (process.platform === "darwin") {
       app.dock.setIcon(icon);
     }
@@ -921,6 +952,26 @@ ipcMain.on("broadcast-theme-settings", (event, settings) => {
   }
 });
 
+// ============= 打开系统定位权限设置 =============
+ipcMain.handle("open-location-settings", async () => {
+  try {
+    if (process.platform === "win32") {
+      // Windows：设置 → 隐私和安全性 → 定位
+      await shell.openExternal("ms-settings:privacy-location");
+    } else if (process.platform === "darwin") {
+      // macOS：系统设置 → 隐私与安全性 → 定位服务
+      await shell.openExternal(
+        "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
+      );
+    } else {
+      return { success: false, error: "当前系统不支持直接打开定位设置" };
+    }
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+});
+
 // ============= OAuth 第三方登录窗口 =============
 let oauthWindow = null;
 
@@ -997,8 +1048,11 @@ function handleOAuthCallback(url) {
   const token = parsedUrl.searchParams.get("token");
   const user = parsedUrl.searchParams.get("user");
   const error = parsedUrl.searchParams.get("error");
+  // QQ 绑定回调：后端重定向到前端 /auth/qq/bind?bind_success=true&location=...
+  const bindSuccess = parsedUrl.searchParams.get("bind_success") === "true";
+  const location = parsedUrl.searchParams.get("location");
 
-  if (token || error) {
+  if (token || error || bindSuccess) {
     // 关闭 OAuth 窗口
     if (oauthWindow && !oauthWindow.isDestroyed()) {
       oauthWindow.close();
@@ -1012,6 +1066,8 @@ function handleOAuthCallback(url) {
         user: user || null,
         error: error || null,
         url: url,
+        bindSuccess,
+        location: location || null,
       });
     }
   }
@@ -1022,6 +1078,17 @@ app.whenReady().then(() => {
   if (!isDev) {
     registerAppProtocol();
   }
+
+  // 允许网页发起定位授权（安全中心「同步位置」用），其余权限保持默认拒绝
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+    callback(permission === "geolocation");
+  });
+
+  // permissions.query() 走的是 check handler：不设置会被当作 denied，
+  // 导致前端还没发起定位就先判定「权限已被拒绝」。
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
+    return permission === "geolocation";
+  });
 
   // 初始化统一窗口管理器（注册 app-open-window 等 IPC）
   initWindowManager({ ipcMain });

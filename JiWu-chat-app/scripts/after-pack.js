@@ -92,7 +92,13 @@ function findRcedit() {
 }
 
 /**
- * 用 rcedit 改写 exe 的版本资源。
+ * 用 rcedit 改写 exe 的版本资源，并显式重写应用图标。
+ *
+ * 关键：rcedit 在仅传入 --set-version-string 重写资源表时，部分版本会
+ * 把已嵌入的 RT_GROUP_ICON 图标一并清掉，导致 exe（及桌面快捷方式）
+ * 回退成 Electron 默认图标。这里显式 --set-icon 重新写入自定义 ico，
+ * 确保安装后自定义图标持续正确显示。
+ *
  * @param {string} appOutDir 打包输出目录
  * @param {string} productFilename 主程序 exe 文件名（如 "极物聊天.exe"）
  */
@@ -109,16 +115,25 @@ function patchExeVersionInfo(appOutDir, productFilename) {
     return;
   }
 
+  // 自定义图标：与 package.json 中 win.icon 保持一致
+  const iconPath = path.resolve(__dirname, "..", "build", "icon", "logo.ico");
+
   const args = [exePath];
   for (const [key, value] of Object.entries(VERSION_INFO)) {
     args.push(`--set-version-string`, key, value);
   }
+  if (fs.existsSync(iconPath)) {
+    args.push("--set-icon", iconPath);
+  } else {
+    console.warn(`[afterPack] 未找到图标文件：${iconPath}，跳过图标写入`);
+  }
 
   try {
     execFileSync(rcedit, args, { stdio: "inherit" });
-    console.log(`[afterPack] 已修正版本信息：${Object.keys(VERSION_INFO).join(", ")}`);
+    const iconLog = fs.existsSync(iconPath) ? `、图标(${path.basename(iconPath)})` : "";
+    console.log(`[afterPack] 已写入版本信息${iconLog}`);
   } catch (err) {
-    console.warn("[afterPack] 修正版本信息失败:", err.message);
+    console.warn("[afterPack] 写入版本信息/图标失败:", err.message);
   }
 }
 

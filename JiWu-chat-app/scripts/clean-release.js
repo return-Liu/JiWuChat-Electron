@@ -11,7 +11,7 @@
  *   这里会自动删除版本号 ≠ package.json 当前版本的产物，只保留最新版本。
  *
  * 用法：node scripts/clean-release.js
- * 也可通过 `pnpm run electron:build:prod` 自动在打包后执行。
+ * 也可通过 `pnpm electron:build:prod` 自动在打包后执行。
  */
 const fs = require("node:fs");
 const path = require("node:path");

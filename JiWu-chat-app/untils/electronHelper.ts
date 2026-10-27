@@ -323,10 +323,37 @@ export const openOAuthWindow = async (authUrl: string): Promise<{ success: boole
  * @returns 取消监听的函数
  */
 export const onOAuthCallback = (
-  callback: (data: { token: string | null; user: string | null; error: string | null; url: string }) => void
-): (() => void) | void => {
+  callback: (data: {
+    token: string | null;
+    user: string | null;
+    error: string | null;
+    url: string;
+    /** QQ 绑定流程：是否绑定成功 */
+    bindSuccess?: boolean;
+    /** QQ 绑定流程：绑定位置 */
+    location?: string | null;
+  }) => void
+): (() => void) | undefined => {
   if (isElectron() && window.electronAPI?.onOAuthCallback) {
     return window.electronAPI.onOAuthCallback(callback);
+  }
+  return undefined;
+};
+
+/**
+ * 打开系统定位权限设置页（Electron 专用）
+ * @returns 是否成功打开
+ */
+export const openLocationSettings = async (): Promise<{ success: boolean; error?: string }> => {
+  if (!isElectron() || !window.electronAPI?.openLocationSettings) {
+    return { success: false, error: "非 Electron 环境" };
+  }
+
+  try {
+    return await window.electronAPI.openLocationSettings();
+  } catch (error) {
+    console.error("打开定位设置失败:", error);
+    return { success: false, error: (error as Error).message };
   }
 };
 
