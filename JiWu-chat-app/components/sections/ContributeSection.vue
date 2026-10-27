@@ -96,7 +96,7 @@
     </ul>
     <p>启动开发环境：</p>
     <CodeBlock>
-      # 前端 cd JiWu-chat-app && pnpm install && pnpm dev # 后端 cd JiWu-chat-node && pnpm install
+      # 前端 cd JiWu-chat-app && pnpm install && pnpm dev:web # 后端 cd JiWu-chat-node && pnpm install
       && pnpm dev
     </CodeBlock>
   </div>

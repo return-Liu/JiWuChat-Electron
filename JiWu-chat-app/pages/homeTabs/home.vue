@@ -1,86 +1,103 @@
 <template>
-  <div>
-    <section class="welcome-section">
-      <div class="brand-header">
-        <h1 class="brand-title" aria-label="极物聊天 JiwuChat">极物聊天</h1>
-      </div>
-
-      <div class="welcome-content">
-        <span class="welcome-desc-highlight">一个轻量的聊天软件</span>
-        <p class="welcome-desc">
-          基于 Electron + Nuxt3 构建，安装包仅约 10 MB，支持 Windows、macOS、Linux 与 Web。
-        </p>
-
-        <div class="download-section">
-          <div class="download-actions">
-            <div class="download-btn-group">
-              <button class="download-btn" @click="handleDownload" :title="currentDownload.tooltip">
-                <i class="iconfont icon-xiazai download-btn-icon"></i>
-                <span class="btn-label">{{ currentDownload.label }}</span>
-              </button>
-              <div class="download-btn-divider"></div>
-              <div class="download-btn-arrow" @click="togglePlatformList">
-                <i
-                  class="iconfont icon-xialajiantou1"
-                  :class="{ 'arrow-rotated': showPlatformList }"
-                ></i>
-              </div>
-            </div>
-
-            <div class="web-badge" @click="openWebLogin">
-              <i class="iconfont icon-a-205_keji"></i>
-              <span>Web体验</span>
-            </div>
-          </div>
-
-          <transition name="platform-dropdown">
-            <div v-if="showPlatformList" class="platform-list">
-              <div
-                v-for="platform in otherPlatforms"
-                :key="platform.key"
-                class="platform-item"
-                :title="platform.tooltip"
-                @click="handlePlatformDownload(platform)"
-              >
-                <span class="platform-item-label">{{ platform.filename || platform.label }}</span>
-                <i class="iconfont icon-xiazai platform-item-icon"></i>
-              </div>
-            </div>
-          </transition>
+  <a-config-provider :theme="antdTheme">
+    <div>
+      <section class="welcome-section">
+        <div class="brand-header">
+          <h1 class="brand-title" aria-label="极物聊天 JiwuChat">极物聊天</h1>
         </div>
-      </div>
-    </section>
 
-    <section class="features-section" id="features">
-      <div class="section-header">
-        <h3 class="section-title">核心功能</h3>
-      </div>
-      <div class="features-grid">
-        <div
-          v-for="(feature, index) in FEATURES"
-          :key="index"
-          class="feature-card"
-          :class="`feature-card--${COLOR_SCHEMES[index % COLOR_SCHEMES.length].name}`"
-        >
-          <div class="feature-card-inner">
-            <div class="feature-icon-wrapper">
-              <div class="feature-icon" :style="getFeatureIconStyle(index, isDarkTheme)">
-                <i :class="['iconfont', FEATURE_ICONS[index]]"></i>
+        <div class="welcome-content">
+          <span class="welcome-desc-highlight">一个轻量的聊天软件</span>
+          <p class="welcome-desc">
+            基于 Electron + Nuxt3 构建，安装包仅约 10 MB，支持 Windows、macOS、Linux 与 Web。
+          </p>
+
+          <div class="download-section">
+            <div class="download-actions">
+              <!-- 下载按钮组 -->
+              <div class="download-btn-group">
+                <button
+                  class="download-btn"
+                  @click="handleDownload"
+                  :title="currentDownload.tooltip"
+                >
+                  <windows-outlined class="btn-icon" />
+                  <span class="btn-label">{{ currentDownload.label }}</span>
+                </button>
+
+                <!-- 分割线 -->
+                <div class="download-btn-divider"></div>
+
+                <a-dropdown
+                  v-model:open="showPlatformList"
+                  :trigger="['click']"
+                  placement="bottomRight"
+                >
+                  <div class="download-btn-arrow">
+                    <down-outlined
+                      class="arrow-icon"
+                      :class="{ 'arrow-rotated': showPlatformList }"
+                    />
+                  </div>
+                  <template #overlay>
+                    <a-menu @click="handleMenuClick">
+                      <a-menu-item v-for="platform in otherPlatforms" :key="platform.key">
+                        {{ platform.filename || platform.label }}
+                      </a-menu-item>
+                    </a-menu>
+                  </template>
+                </a-dropdown>
               </div>
-            </div>
-            <div class="feature-content">
-              <h4 class="feature-title">{{ feature.title }}</h4>
-              <p class="feature-desc">{{ feature.desc }}</p>
+
+              <!-- Web 体验 -->
+              <div class="web-badge" @click="openWebLogin">
+                <chrome-outlined class="btn-icon" />
+                <span>Web体验</span>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
-  </div>
+      </section>
+
+      <section class="features-section" id="features">
+        <div class="section-header">
+          <h3 class="section-title">核心功能</h3>
+        </div>
+        <div class="features-grid">
+          <div
+            v-for="(feature, index) in FEATURES"
+            :key="index"
+            class="feature-card"
+            :class="`feature-card--${COLOR_SCHEMES[index % COLOR_SCHEMES.length].name}`"
+          >
+            <div class="feature-card-inner">
+              <div class="feature-icon-wrapper">
+                <div class="feature-icon" :style="getFeatureIconStyle(index, isDarkTheme)">
+                  <i :class="['iconfont', FEATURE_ICONS[index]]"></i>
+                </div>
+              </div>
+              <div class="feature-content">
+                <h4 class="feature-title">{{ feature.title }}</h4>
+                <p class="feature-desc">{{ feature.desc }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </a-config-provider>
 </template>
 
 <script setup lang="ts">
-import { ref } from "vue";
+import { ref, computed } from "vue";
+import {
+  Dropdown as ADropdown,
+  Menu as AMenu,
+  MenuItem as AMenuItem,
+  ConfigProvider as AConfigProvider,
+  theme,
+} from "ant-design-vue";
+import { WindowsOutlined, ChromeOutlined, DownOutlined } from "@ant-design/icons-vue";
 import {
   COLOR_SCHEMES,
   FEATURE_ICONS,
@@ -93,28 +110,34 @@ const props = defineProps<{
   isDarkTheme: boolean;
 }>();
 
+/** antd 主题：跟随 isDarkTheme 切换亮色 / 暗色 */
+const antdTheme = computed(() => ({
+  algorithm: props.isDarkTheme ? theme.darkAlgorithm : theme.defaultAlgorithm,
+  token: {
+    colorPrimary: "#5d33f6",
+    borderRadius: 10,
+    fontSize: 14,
+  },
+}));
+
 /* --------------------------------------------------------------------------
- * 下载 / 平台切换（写死安装包，不依赖 GitHub API）
+ * 下载 / 平台切换
  * ------------------------------------------------------------------------ */
 const showPlatformList = ref<boolean>(false);
 
-// 版本号来自 package.json（经 nuxt.config.ts 的 runtimeConfig 注入），无需手动维护
 const runtimeConfig = useRuntimeConfig();
 const VERSION = `v${runtimeConfig.public.appVersion}`;
 const GITHUB_REPO_URL = "https://github.com/return-Liu/JiWuChat-Electron";
 
-/** 根据文件名生成 GitHub Release 下载链接 */
 function buildDownloadUrl(filename: string): string {
   return `${GITHUB_REPO_URL}/releases/download/${VERSION}/${filename}`;
 }
 
-/** 根据版本号生成安装包文件名 */
 function buildFileName(suffix: string): string {
   const version = runtimeConfig.public.appVersion;
   return `JiwuChat_${version}${suffix}-setup.exe`;
 }
 
-/** 默认下载目标：Windows 64 位安装器（体积更小，下载更快） */
 const defaultFileName = buildFileName("_x64");
 const currentDownload: DownloadPlatform = {
   key: "default",
@@ -125,7 +148,6 @@ const currentDownload: DownloadPlatform = {
   arch: "x64",
 };
 
-/** 下拉框中展示的其他安装包（写死） */
 const otherPlatforms: DownloadPlatform[] = [
   {
     key: "default",
@@ -137,19 +159,16 @@ const otherPlatforms: DownloadPlatform[] = [
   },
 ];
 
-function togglePlatformList(): void {
-  showPlatformList.value = !showPlatformList.value;
-}
-
 function handleDownload(): void {
   const url = currentDownload.downloadUrl;
   if (url && url !== "#") window.open(url, "_blank");
 }
 
-function handlePlatformDownload(platform: DownloadPlatform): void {
+function handleMenuClick({ key }: { key: string | number }): void {
+  const platform = otherPlatforms.find((p) => p.key === key);
+  if (!platform) return;
   const url = platform.downloadUrl;
   if (url && url !== "#") window.open(url, "_blank");
-  showPlatformList.value = false;
 }
 
 function openWebLogin(): void {
@@ -234,35 +253,30 @@ function openWebLogin(): void {
  * 下载区域
  * ======================================================================== */
 .download-section {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
-  margin: 24px auto 16px;
-  position: relative;
+  margin: 32px auto 16px;
   max-width: 480px;
 }
 
 .download-actions {
   display: flex;
   align-items: stretch;
-  gap: 12px;
-  width: 100%;
+  gap: 10px;
   justify-content: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .download-btn-group {
   display: flex;
   align-items: stretch;
-  background: var(--card-bg);
-  border-radius: 10px;
-  border: 1px solid var(--border-color);
-  transition:
-    box-shadow 0.25s ease,
-    border-color 0.2s;
-  overflow: hidden;
   height: 48px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  overflow: hidden;
   flex-shrink: 0;
 }
 
@@ -270,17 +284,15 @@ function openWebLogin(): void {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 16px 0 20px;
+  padding: 0 18px;
   background: transparent;
   color: var(--text-primary);
   border: none;
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   cursor: pointer;
-  transition:
-    background 0.2s,
-    color 0.2s;
   letter-spacing: 0.2px;
+  transition: color 0.2s;
 }
 
 .download-btn:hover {
@@ -291,12 +303,12 @@ function openWebLogin(): void {
   color: #8b5cf6;
 }
 
-.download-btn-icon {
+.btn-icon {
   font-size: 16px;
   color: #5d33f6;
 }
 
-.dark .download-btn-icon {
+.dark .btn-icon {
   color: #8b5cf6;
 }
 
@@ -304,6 +316,7 @@ function openWebLogin(): void {
   font-weight: 600;
 }
 
+/* 分割线 */
 .download-btn-divider {
   width: 1px;
   background: var(--border-color);
@@ -315,131 +328,68 @@ function openWebLogin(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
+  width: 36px;
+  height: 100%;
   cursor: pointer;
-  color: var(--text-primary);
-  transition: background 0.2s;
+  color: var(--text-secondary);
+  transition:
+    color 0.2s,
+    background 0.2s;
 }
 
-.download-btn-arrow .iconfont {
-  font-size: 12px;
+.download-btn-arrow:hover {
+  background: rgba(93, 51, 246, 0.05);
+  color: #5d33f6;
+}
+
+.dark .download-btn-arrow:hover {
+  background: rgba(139, 92, 246, 0.08);
+  color: #8b5cf6;
+}
+
+/* 箭头旋转 */
+.arrow-icon {
+  font-size: 11px;
   transition: transform 0.3s cubic-bezier(0.34, 1.2, 0.64, 1);
 }
 
-.download-btn-arrow .arrow-rotated {
+.arrow-icon.arrow-rotated {
   transform: rotate(180deg);
 }
 
+/* Web 体验 */
 .web-badge {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 0 18px;
   height: 48px;
-  background: rgba(93, 51, 246, 0.04);
-  border: 1px solid rgba(93, 51, 246, 0.08);
+  background: rgba(93, 51, 246, 0.05);
+  border: 1px solid rgba(93, 51, 246, 0.12);
   border-radius: 10px;
   color: #5d33f6;
-  font-weight: 500;
-  font-size: 14px;
+  font-weight: 600;
+  font-size: 13px;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: all 0.2s ease;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
+.web-badge:hover {
+  background: rgba(93, 51, 246, 0.1);
+  border-color: rgba(93, 51, 246, 0.25);
+}
+
 .dark .web-badge {
   background: rgba(139, 92, 246, 0.08);
-  border-color: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.16);
   color: #8b5cf6;
 }
 
-.web-badge i {
-  font-size: 15px;
-}
-
-.platform-list {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  padding: 4px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
-  min-width: 120px;
-  z-index: 100;
-}
-
-.dark .platform-list {
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
-}
-
-.platform-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 14px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  color: var(--text-primary);
-  font-size: 14px;
-  font-weight: 500;
-  gap: 12px;
-}
-
-.platform-item:hover {
-  background: rgba(93, 51, 246, 0.05);
-}
-
-.dark .platform-item:hover {
-  background: rgba(139, 92, 246, 0.06);
-}
-
-.platform-item-label {
-  flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.platform-item-icon {
-  font-size: 16px;
-  color: #5d33f6;
-  opacity: 0.6;
-  transition: all 0.2s ease;
-}
-
-.dark .platform-item-icon {
-  color: #8b5cf6;
-  opacity: 0.5;
-}
-
-.platform-item:hover .platform-item-icon {
-  opacity: 1;
-}
-
-.platform-dropdown-enter-active {
-  transition: all 0.2s cubic-bezier(0.34, 1.2, 0.64, 1);
-}
-
-.platform-dropdown-leave-active {
-  transition: all 0.15s ease-in;
-}
-
-.platform-dropdown-enter-from {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-4px) scale(0.96);
-}
-
-.platform-dropdown-leave-to {
-  opacity: 0;
-  transform: translateX(-50%) translateY(-2px) scale(0.98);
+.dark .web-badge:hover {
+  background: rgba(139, 92, 246, 0.15);
+  border-color: rgba(139, 92, 246, 0.3);
 }
 
 /* ==========================================================================

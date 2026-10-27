@@ -502,7 +502,7 @@ const searchIndexData = computed<SearchResult[]>(() => {
   // 开始 → components/DocsContent.vue
   items.push({
     label: t("header.nav.start"),
-    desc: "极物聊天 Electron APP。JiwuChat 是一款基于 Electron 和 Nuxt3 构建的轻量(~10MB)多平台聊天应用，具备多种实时消息、AI 群聊机器人（讯飞星火、KimiAI等已接入）、WebRTC 音视频通话、屏幕共享以及 AI 购物功能。支持无缝跨设备通信，涵盖文本、图片、文件和语音等多种消息，还支持群聊和可定制化设置。提供浅色/深色模式。一套代码多端适配。项目特点：轻量化安装包仅约5MB、跨平台支持 Windows/macOS/Linux 桌面端和 Web 端、实时消息文本图片文件语音、音视频通话基于 WebRTC 低延迟高清晰度、屏幕共享一键共享适合远程协作、AI 群聊机器人支持 DeepSeek/讯飞星火/KimiAI、AI 购物内置商城系统、社区系统帖子发布评论互动、端到端加密消息文件全程加密、多端数据同步聊天记录联系人跨设备自动同步、个性化主题浅色深色模式。如何开始：Node >= 18，pnpm install 安装依赖，pnpm run dev:nuxt 启动 nuxt，pnpm run dev:electron 启动 electron。构建：pnpm run build:nuxt 或 pnpm generate 打包，pnpm run build:electron 打包桌面端。技术栈：前端 Vue3+Nuxt3+Electron+TypeScript+Ant Design Vue+Socket.IO Client+PeerJS+Pinia+Vue I18n+SCSS，后端 Node.js+Express+Sequelize+MySQL+Socket.IO+WebRTC+JWT+Multer+Sharp+Nodemailer。",
+    desc: "极物聊天 Electron APP。JiwuChat 是一款基于 Electron 和 Nuxt3 构建的轻量(~10MB)多平台聊天应用，具备多种实时消息、AI 群聊机器人（讯飞星火、KimiAI等已接入）、WebRTC 音视频通话、屏幕共享以及 AI 购物功能。支持无缝跨设备通信，涵盖文本、图片、文件和语音等多种消息，还支持群聊和可定制化设置。提供浅色/深色模式。一套代码多端适配。项目特点：轻量化安装包仅约5MB、跨平台支持 Windows/macOS/Linux 桌面端和 Web 端、实时消息文本图片文件语音、音视频通话基于 WebRTC 低延迟高清晰度、屏幕共享一键共享适合远程协作、AI 群聊机器人支持 DeepSeek/讯飞星火/KimiAI、AI 购物内置商城系统、社区系统帖子发布评论互动、端到端加密消息文件全程加密、多端数据同步聊天记录联系人跨设备自动同步、个性化主题浅色深色模式。如何开始：Node >= 18，pnpm install 安装依赖，pnpm dev:web 启动 Web 开发，pnpm dev:desktop 启动桌面开发。构建：pnpm generate 生成 Web 静态页，pnpm electron:build 打包桌面端。技术栈：前端 Vue3+Nuxt3+Electron+TypeScript+Ant Design Vue+Socket.IO Client+PeerJS+Pinia+Vue I18n+SCSS，后端 Node.js+Express+Sequelize+MySQL+Socket.IO+WebRTC+JWT+Multer+Sharp+Nodemailer。",
     icon: "",
     action: () => {
       switchTab(TAB_KEYS.start);

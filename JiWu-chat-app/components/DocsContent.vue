@@ -188,20 +188,20 @@ pnpm install</code></pre>
           <h2>开发</h2>
           <div class="code-block">
             <i class="iconfont icon-fuzhi1 copy-btn" title="复制代码" @click="copyCode($event)"></i>
-            <pre><code># 终端1：启动 nuxt
-pnpm run dev:nuxt
-# 终端2：启动 electron
-pnpm run dev:electron</code></pre>
+            <pre><code># 终端1：启动 Nuxt（Web）
+pnpm dev:web
+# 终端2：启动 Electron（桌面）
+pnpm electron:dev</code></pre>
           </div>
 
           <h2>构建</h2>
           <div class="code-block">
             <i class="iconfont icon-fuzhi1 copy-btn" title="复制代码" @click="copyCode($event)"></i>
             <pre><code>1. 打包 Nuxt 资源 或 生成静态站点（SSG）
-pnpm run build:nuxt 或  pnpm generate 
+pnpm build 或  pnpm generate 
 
 2. 打包 electron 桌面端
-pnpm run build:electron</code></pre>
+pnpm electron:build</code></pre>
           </div>
         </div>
 

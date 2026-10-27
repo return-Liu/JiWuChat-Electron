@@ -40,7 +40,7 @@
       </aside>
 
       <!-- 中间：版本内容（结构化渲染） -->
-      <main class="release-main">
+      <main ref="scrollRef" class="release-main" @scroll="onScroll">
         <div v-if="currentRelease" class="release-content">
           <div class="release-header">
             <h2 class="release-title">{{ releaseTitle }}</h2>
@@ -49,17 +49,17 @@
           <!-- 导语 -->
           <p v-if="handwritten.intro" class="release-intro">{{ handwritten.intro }}</p>
 
-          <!-- 手写：更新说明 -->
+          <!-- 手写：更新说明（GitHub commit 风格） -->
           <section v-if="handwritten.summary.length > 0" id="summary" class="category">
             <h3 class="category-title">更新说明</h3>
-            <div v-for="(sec, si) in numberedSummary" :key="si" class="handwritten-section">
-              <h4 v-if="sec.heading" class="handwritten-heading">{{ sec.heading }}</h4>
-              <ul class="update-list">
-                <li v-for="item in sec.bullets" :key="item.index" class="update-item">
-                  <span class="update-index">{{ item.index }}</span>
-                  <div class="update-body">
-                    <span v-if="item.bullet.bold" class="update-title">{{ item.bullet.bold }}</span>
-                    <span v-if="item.bullet.text" class="update-desc">{{ item.bullet.text }}</span>
+            <div v-for="(sec, si) in handwritten.summary" :key="si" class="commit-group">
+              <h4 v-if="sec.heading" class="commit-group-heading">{{ sec.heading }}</h4>
+              <ul class="commit-list">
+                <li v-for="(item, ii) in sec.bullets" :key="ii" class="commit-item">
+                  <span class="commit-node" aria-hidden="true"></span>
+                  <div class="commit-body">
+                    <span v-if="item.bold" class="commit-title">{{ item.bold }}</span>
+                    <span v-if="item.text" class="commit-desc">{{ item.text }}</span>
                   </div>
                 </li>
               </ul>
@@ -96,13 +96,7 @@
           <section v-if="handwritten.downloads.length > 0" id="downloads" class="category">
             <h3 class="category-title">下载</h3>
             <p class="download-tip">
-              <a
-                :href="`https://github.com/JiWuChat/JiWuChat/releases/tag/v${currentRelease.version.replace(/^v/, '')}`"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Windows x86_64 setup</a
-              >
-              &nbsp;|&nbsp;其他版本可在
+              其他版本可在
               <a
                 :href="`https://github.com/JiWuChat/JiWuChat/releases/tag/v${currentRelease.version.replace(/^v/, '')}`"
                 target="_blank"
@@ -119,25 +113,36 @@
                 >Full Changelog</a
               >
             </p>
-            <table class="download-table">
-              <thead>
-                <tr>
-                  <th>平台</th>
-                  <th>下载地址</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(d, di) in handwritten.downloads" :key="di">
-                  <td>{{ d.platform }}</td>
-                  <td>
-                    <a v-if="d.url" :href="d.url" target="_blank" rel="noopener noreferrer">
-                      {{ d.name }}
-                    </a>
-                    <span v-else>{{ d.name }}</span>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+
+            <ul class="download-list">
+              <li v-for="(d, di) in handwritten.downloads" :key="di" class="download-row">
+                <span class="download-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
+                    <path
+                      d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"
+                    />
+                    <path
+                      d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"
+                    />
+                  </svg>
+                </span>
+                <div class="download-info">
+                  <a
+                    v-if="d.url"
+                    class="download-name"
+                    :href="d.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {{ d.name }}
+                  </a>
+                  <span v-else class="download-name disabled">{{ d.name }}</span>
+                  <span class="download-platform">{{ d.platform }}</span>
+                </div>
+                <span v-if="d.url" class="download-size">下载</span>
+              </li>
+            </ul>
+
             <p class="download-thanks">感谢大家的支持！❤️（Star ⭐ Fork 🍴 Issue 💬...）</p>
           </section>
 
@@ -161,8 +166,10 @@
             v-for="(item, idx) in tocItems"
             :key="idx"
             class="toc-item"
+            :class="{ active: activeToc === item.id }"
             @click="scrollToHeading(item.id)"
           >
+            <span class="toc-marker"></span>
             {{ item.text }}
           </li>
         </ul>
@@ -173,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, nextTick, watch } from "vue";
+import { computed, onMounted, nextTick, watch, ref, onBeforeUnmount } from "vue";
 import { useUpdateLogs } from "../composables/useUpdateLogs";
 
 const props = defineProps<{ version?: string }>();
@@ -189,6 +196,11 @@ const {
   load: loadReleases,
   selectVersion,
 } = useUpdateLogs(props.version);
+
+/** 中间滚动容器引用 */
+const scrollRef = ref<HTMLElement | null>(null);
+/** 当前高亮的目录项 id */
+const activeToc = ref<string>("");
 
 /** 切换版本并通知父组件更新路由 */
 function selectRelease(version: string) {
@@ -224,15 +236,6 @@ const versionGroups = computed(() => {
       const label = oldest && oldest !== newest ? `${oldest} - ${newest}` : newest;
       return { major: g.major, label, releases: g.releases };
     });
-});
-
-/** 更新说明条目：拍平成带全局连续编号的列表，用于美观的序号排版 */
-const numberedSummary = computed(() => {
-  let n = 0;
-  return handwritten.value.summary.map((sec) => ({
-    heading: sec.heading,
-    bullets: sec.bullets.map((b) => ({ index: ++n, bullet: b })),
-  }));
 });
 
 /** 自定义大标题分区：排除已结构化渲染的「更新说明 / 后续计划 / 下载」 */
@@ -284,6 +287,10 @@ onMounted(() => {
   loadReleases();
 });
 
+onBeforeUnmount(() => {
+  // 清理滚动监听（如后续使用 addEventListener）
+});
+
 /** 格式化日期（年月日） */
 const formatDate = (date: string): string => {
   if (!date) return "";
@@ -295,14 +302,56 @@ const formatDate = (date: string): string => {
   return `${year}-${month}-${day}`;
 };
 
-/** 滚动到指定分区 */
+/** 点击目录：滚动到对应分区 */
 const scrollToHeading = async (id: string) => {
   await nextTick();
+  const container = scrollRef.value;
   const el = document.getElementById(id);
-  if (el) {
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
+  if (!container || !el) return;
+  // 计算元素相对滚动容器的偏移，避免 scrollIntoView 影响外层页面
+  const top = el.offsetTop - container.offsetTop - 8;
+  container.scrollTo({ top, behavior: "smooth" });
+  activeToc.value = id;
 };
+
+/** 滚动时实时高亮当前分区 */
+const onScroll = () => {
+  const container = scrollRef.value;
+  if (!container) return;
+  const ids = tocItems.value.map((t) => t.id);
+  if (ids.length === 0) return;
+
+  // 以容器顶部下方 1/3 处作为判定线
+  const judgeLine = container.scrollTop + container.clientHeight / 3;
+  let current = ids[0];
+  for (const id of ids) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const top = el.offsetTop - container.offsetTop;
+    if (top <= judgeLine) {
+      current = id;
+    } else {
+      break;
+    }
+  }
+  // 触底时高亮最后一项
+  if (container.scrollTop + container.clientHeight >= container.scrollHeight - 2) {
+    current = ids[ids.length - 1];
+  }
+  activeToc.value = current;
+};
+
+/** 版本切换后：重置滚动位置与目录高亮 */
+watch(
+  () => selectedTag.value,
+  async () => {
+    await nextTick();
+    if (scrollRef.value) {
+      scrollRef.value.scrollTop = 0;
+    }
+    activeToc.value = tocItems.value[0]?.id ?? "";
+  },
+);
 </script>
 
 <style scoped>
@@ -439,6 +488,7 @@ const scrollToHeading = async (id: string) => {
   flex: 1;
   overflow-y: auto;
   padding: 24px 32px;
+  scroll-behavior: smooth;
 }
 
 .release-content {
@@ -468,7 +518,89 @@ const scrollToHeading = async (id: string) => {
   color: var(--text-primary, #111827);
 }
 
-/* 手写内容（更新说明 / 后续计划） */
+/* 更新说明：GitHub commit 风格 */
+.commit-group {
+  margin-bottom: 20px;
+}
+
+.commit-group:last-child {
+  margin-bottom: 0;
+}
+
+.commit-group-heading {
+  margin: 12px 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.commit-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  position: relative;
+}
+
+/* 左侧竖线 */
+.commit-list::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  background: var(--border-color, #e5e7eb);
+}
+
+.commit-item {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  padding: 8px 0;
+}
+
+.commit-node {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--bg-primary, #fff);
+  border: 2px solid #5d33f6;
+  box-sizing: border-box;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
+}
+
+.commit-item:hover .commit-node {
+  background: #5d33f6;
+  box-shadow: 0 0 0 4px rgba(93, 51, 246, 0.15);
+}
+
+.commit-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.commit-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.commit-desc {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-secondary, #6b7280);
+}
+
+/* 后续计划 / 通用列表 */
 .handwritten-section {
   margin-bottom: 16px;
 }
@@ -504,63 +636,10 @@ const scrollToHeading = async (id: string) => {
   color: var(--text-primary, #111827);
 }
 
-/* 更新说明编号排版 */
-.update-list {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-}
-
-.update-item {
-  display: flex;
-  gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px dashed var(--border-color, #e5e7eb);
-}
-
-.update-item:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-
-.update-index {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #5d33f6, #8b5cf6);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 26px;
-  text-align: center;
-  margin-top: 1px;
-  font-family: "SF Mono", Monaco, "Cascadia Code", Consolas, monospace;
-}
-
-.update-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.update-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary, #111827);
-}
-
-.update-desc {
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--text-secondary, #6b7280);
-}
-
 /* 分区 */
 .category {
   margin-bottom: 28px;
+  scroll-margin-top: 12px;
 }
 
 .category-title {
@@ -572,41 +651,106 @@ const scrollToHeading = async (id: string) => {
   border-bottom: 1px solid var(--border-color, #e5e7eb);
 }
 
-/* 下载 */
+/* 下载：GitHub Release Assets 列表风格 */
 .download-tip {
-  margin: 0 0 12px;
+  margin: 0 0 14px;
   font-size: 13px;
+  line-height: 1.7;
   color: var(--text-secondary, #6b7280);
 }
 
-.download-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
+.download-tip a {
+  color: var(--color-brand, #0969da);
+  text-decoration: none;
 }
 
-.download-table th,
-.download-table td {
+.download-tip a:hover {
+  text-decoration: underline;
+}
+
+.download-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
   border: 1px solid var(--border-color, #e5e7eb);
-  padding: 8px 12px;
-  text-align: left;
-  color: var(--text-primary, #111827);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--bg-secondary, #fff);
 }
 
-.download-table th {
-  background: var(--bg-secondary, #fafafa);
+.download-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-color, #e5e7eb);
+  transition: background 0.15s;
+}
+
+.download-row:last-child {
+  border-bottom: none;
+}
+
+.download-row:hover {
+  background: var(--bg-hover, #f6f8fa);
+}
+
+.download-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: rgba(93, 51, 246, 0.08);
+  color: #5d33f6;
+}
+
+.download-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.download-name {
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary, #111827);
-}
-
-.download-table a {
   color: var(--color-brand, #0969da);
   text-decoration: none;
   word-break: break-all;
 }
 
-.download-table a:hover {
+.download-name:hover {
   text-decoration: underline;
+}
+
+.download-name.disabled {
+  color: var(--text-primary, #111827);
+  cursor: default;
+}
+
+.download-platform {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.download-size {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 500;
+  color: #5d33f6;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(93, 51, 246, 0.08);
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.download-row:hover .download-size {
+  opacity: 1;
 }
 
 .download-thanks {
@@ -662,10 +806,13 @@ const scrollToHeading = async (id: string) => {
 }
 
 .toc-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-size: 13px;
   color: var(--text-secondary, #6b7280);
   cursor: pointer;
-  padding: 6px 8px;
+  padding: 7px 8px;
   border-radius: 6px;
   transition:
     color 0.2s,
@@ -676,6 +823,25 @@ const scrollToHeading = async (id: string) => {
 .toc-item:hover {
   color: #5d33f6;
   background: var(--bg-hover, #f3f4f6);
+}
+
+.toc-item.active {
+  color: #5d33f6;
+  background: rgba(93, 51, 246, 0.08);
+  font-weight: 600;
+}
+
+.toc-marker {
+  flex-shrink: 0;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 0.2s;
+}
+
+.toc-item.active .toc-marker {
+  background: #5d33f6;
 }
 
 .toc-empty {
