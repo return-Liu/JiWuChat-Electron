@@ -165,9 +165,6 @@
         },
         {
           "target": "deb"
-        },
-        {
-          "target": "rpm"
         }
       ],
       "artifactName": "JiwuChat_${version}_${arch}.${ext}",

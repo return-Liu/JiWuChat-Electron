@@ -9,6 +9,11 @@ on:
 permissions:
   contents: write
 
+# 同一 tag 重复触发时只保留最新一次，避免多任务同时上传同一 Release 资产
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   windows:
     runs-on: windows-latest
@@ -25,10 +30,20 @@ jobs:
         run: cd JiWu-chat-app && pnpm run generate:dist
         env:
           NUXT_PUBLIC_WALLPAPER_BASE: https://jiwuchat.com
-      - name: Package & publish (electron-builder -> GitHub Release)
-        run: cd JiWu-chat-app && pnpm exec electron-builder --win --x64
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package (electron-builder)
+        run: cd JiWu-chat-app && pnpm exec electron-builder --win --x64 --publish never
+      - name: Publish Windows assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }}
+          overwrite: true
+          fail_on_unmatched_files: true
+          files: |
+            JiWu-chat-app/release/*.exe
+            JiWu-chat-app/release/*.blockmap
+            JiWu-chat-app/release/latest.yml
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd JiWu-chat-app && node scripts/clean-release.js
       - uses: actions/upload-artifact@v4
         with:
@@ -53,10 +68,21 @@ jobs:
         run: cd JiWu-chat-app && pnpm run generate:dist
         env:
           NUXT_PUBLIC_WALLPAPER_BASE: https://jiwuchat.com
-      - name: Package & publish (electron-builder -> GitHub Release)
-        run: cd JiWu-chat-app && pnpm exec electron-builder --mac --${{ matrix.arch }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package (electron-builder)
+        run: cd JiWu-chat-app && pnpm exec electron-builder --mac --${{ matrix.arch }} --publish never
+      - name: Publish macOS assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }}
+          overwrite: true
+          fail_on_unmatched_files: true
+          files: |
+            JiWu-chat-app/release/*.dmg
+            JiWu-chat-app/release/*.zip
+            JiWu-chat-app/release/*.blockmap
+            JiWu-chat-app/release/latest-mac.yml
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd JiWu-chat-app && node scripts/clean-release.js
       - uses: actions/upload-artifact@v4
         with:
@@ -75,16 +101,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: sudo apt-get update && sudo apt-get install -y fakeroot rpm
+      - run: sudo apt-get update && sudo apt-get install -y fakeroot
       - run: cd JiWu-chat-app && pnpm install --frozen-lockfile
       - name: Generate static dist
         run: cd JiWu-chat-app && pnpm run generate:dist
         env:
           NUXT_PUBLIC_WALLPAPER_BASE: https://jiwuchat.com
-      - name: Package & publish (electron-builder -> GitHub Release)
-        run: cd JiWu-chat-app && pnpm exec electron-builder --linux --x64
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Package (electron-builder)
+        run: cd JiWu-chat-app && pnpm exec electron-builder --linux --x64 --publish never
+      - name: Publish Linux assets to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }}
+          overwrite: true
+          fail_on_unmatched_files: true
+          files: |
+            JiWu-chat-app/release/*.AppImage
+            JiWu-chat-app/release/*.deb
+            JiWu-chat-app/release/latest-linux.yml
+          token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd JiWu-chat-app && node scripts/clean-release.js
       - uses: actions/upload-artifact@v4
         with:
@@ -92,7 +128,6 @@ jobs:
           path: |
             JiWu-chat-app/release/*.AppImage
             JiWu-chat-app/release/*.deb
-            JiWu-chat-app/release/*.rpm
 
   # 所有平台打包并上传到同一 Release 后，自动用两次 tag 之间的 commit 历史生成更新说明
   finalize-release:
