@@ -46,7 +46,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: 极物聊天 ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }} 版本说明
           overwrite: true
           fail_on_unmatched_files: false
           files: |
@@ -85,7 +85,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: 极物聊天 ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }} 版本说明
           overwrite: true
           fail_on_unmatched_files: false
           files: |
@@ -128,7 +128,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: 极物聊天 ${{ github.ref_name }}
+          name: 极物聊天 ${{ github.ref_name }} 版本说明
           overwrite: true
           fail_on_unmatched_files: false
           files: |
@@ -206,7 +206,7 @@ jobs:
           SUMMARY_PARTS="${SUMMARY_PARTS%、}"
 
           # ---- 拼接标题与说明（单一一级标题，总述按提交分类动态生成）----
-          TITLE="极物聊天 ${TAG}"
+          TITLE="极物聊天 ${TAG} 版本说明"
           CHANGELOG_FILE="JiWu-chat-app/changelogs/${TAG}.md"
           if [ -f "$CHANGELOG_FILE" ]; then
             NOTES=$(cat "$CHANGELOG_FILE")
