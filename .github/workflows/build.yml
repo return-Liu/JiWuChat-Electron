@@ -207,19 +207,24 @@ jobs:
 
           # ---- 拼接标题与说明（单一一级标题，总述按提交分类动态生成）----
           TITLE="极物聊天 ${TAG}"
-          NOTES="# ${TITLE} 版本说明"
-          NOTES+=$'\n'
-          NOTES+=$'\n'"[Latest] (https://github.com/${REPO}/releases/latest)"
-          NOTES+=$'\n'
-          NOTES+=$'\n'"[${TAG}] (https://github.com/${REPO}/tree/${TAG})"
-          NOTES+=$'\n'
-          NOTES+=$'\n'"本次更新共 ${TOTAL_N} 项变更${SUMMARY_PARTS:+（${SUMMARY_PARTS}）}，详见下方分类说明与安装包。"
-          if [ -n "$feat" ];     then NOTES+=$'\n'"## 新功能与体验增强${feat}"; fi
-          if [ -n "$fix" ];      then NOTES+=$'\n'"## 修复了以下问题${fix}"; fi
-          if [ -n "$refactor" ]; then NOTES+=$'\n'"## 重构${refactor}"; fi
-          if [ -n "$build" ];    then NOTES+=$'\n'"## 构建与发布${build}"; fi
-          if [ -n "$revert" ];   then NOTES+=$'\n'"## 回滚${revert}"; fi
-          if [ -n "$other" ];    then NOTES+=$'\n'"## 其他${other}"; fi
+          CHANGELOG_FILE="JiWu-chat-app/changelogs/${TAG}.md"
+          if [ -f "$CHANGELOG_FILE" ]; then
+            NOTES=$(cat "$CHANGELOG_FILE")
+          else
+            NOTES="# ${TITLE} 版本说明"
+            NOTES+=$'\n'
+            NOTES+=$'\n'"[Latest] (https://github.com/${REPO}/releases/latest)"
+            NOTES+=$'\n'
+            NOTES+=$'\n'"[${TAG}] (https://github.com/${REPO}/tree/${TAG})"
+            NOTES+=$'\n'
+            NOTES+=$'\n'"本次更新共 ${TOTAL_N} 项变更${SUMMARY_PARTS:+（${SUMMARY_PARTS}）}，详见下方分类说明与安装包。"
+            if [ -n "$feat" ];     then NOTES+=$'\n'"## 新功能与体验增强${feat}"; fi
+            if [ -n "$fix" ];      then NOTES+=$'\n'"## 修复了以下问题${fix}"; fi
+            if [ -n "$refactor" ]; then NOTES+=$'\n'"## 重构${refactor}"; fi
+            if [ -n "$build" ];    then NOTES+=$'\n'"## 构建与发布${build}"; fi
+            if [ -n "$revert" ];   then NOTES+=$'\n'"## 回滚${revert}"; fi
+            if [ -n "$other" ];    then NOTES+=$'\n'"## 其他${other}"; fi
+          fi
 
           # ---- 下载表（动态读取已上传资源）----
           NOTES+=$'\n'

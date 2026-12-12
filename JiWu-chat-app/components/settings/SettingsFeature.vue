@@ -190,7 +190,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from "vue";
-import { useRouter } from "#app";
+import { useRouter, useRuntimeConfig } from "#app";
 import { message } from "ant-design-vue";
 import request from "../../untils/request";
 import { useUserStore } from "../../stores/user";
@@ -199,7 +199,9 @@ const router = useRouter();
 const userStore = useUserStore();
 
 // ===== 通用 =====
-const appVersion = ref("1.0.0");
+const appVersion = ref(
+  (useRuntimeConfig().public as any).appVersion || "1.0.0",
+);
 
 // ===== 动画相关 =====
 const smoothMode = ref(false);
