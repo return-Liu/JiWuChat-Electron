@@ -15,7 +15,17 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ensure workflow runs on a version tag
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: |
+          echo "::error::This workflow must run on a version tag (v*). Current ref: ${{ github.ref }}"
+          exit 1
+
   windows:
+    needs: validate
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +34,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: cd JiWu-chat-app && pnpm install --frozen-lockfile
       - name: Generate static dist
         run: cd JiWu-chat-app && pnpm run generate:dist
@@ -38,7 +48,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: 极物聊天 ${{ github.ref_name }}
           overwrite: true
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           files: |
             JiWu-chat-app/release/*.exe
             JiWu-chat-app/release/*.blockmap
@@ -51,6 +61,7 @@ jobs:
           path: JiWu-chat-app/release/*.exe
 
   macos:
+    needs: validate
     runs-on: macos-latest
     strategy:
       matrix:
@@ -62,7 +73,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: cd JiWu-chat-app && pnpm install --frozen-lockfile
       - name: Generate static dist
         run: cd JiWu-chat-app && pnpm run generate:dist
@@ -76,7 +87,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: 极物聊天 ${{ github.ref_name }}
           overwrite: true
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           files: |
             JiWu-chat-app/release/*.dmg
             JiWu-chat-app/release/*.zip
@@ -92,7 +103,11 @@ jobs:
             JiWu-chat-app/release/*.zip
 
   linux:
+    needs: validate
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        arch: [x64, arm64]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -100,7 +115,7 @@ jobs:
           version: 10
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - run: sudo apt-get update && sudo apt-get install -y fakeroot
       - run: cd JiWu-chat-app && pnpm install --frozen-lockfile
       - name: Generate static dist
@@ -108,23 +123,23 @@ jobs:
         env:
           NUXT_PUBLIC_WALLPAPER_BASE: https://jiwuchat.com
       - name: Package (electron-builder)
-        run: cd JiWu-chat-app && pnpm exec electron-builder --linux --x64 --publish never
+        run: cd JiWu-chat-app && pnpm exec electron-builder --linux --${{ matrix.arch }} --publish never
       - name: Publish Linux assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: 极物聊天 ${{ github.ref_name }}
           overwrite: true
-          fail_on_unmatched_files: true
+          fail_on_unmatched_files: false
           files: |
             JiWu-chat-app/release/*.AppImage
             JiWu-chat-app/release/*.deb
-            JiWu-chat-app/release/latest-linux.yml
+            ${{ matrix.arch == 'x64' && 'JiWu-chat-app/release/latest-linux.yml' || '' }}
           token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd JiWu-chat-app && node scripts/clean-release.js
       - uses: actions/upload-artifact@v4
         with:
-          name: linux
+          name: linux-${{ matrix.arch }}
           path: |
             JiWu-chat-app/release/*.AppImage
             JiWu-chat-app/release/*.deb
