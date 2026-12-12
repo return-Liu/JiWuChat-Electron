@@ -1,82 +1,96 @@
 <template>
-  <div v-if="groups.length > 0" class="download-block">
+  <div v-if="rows.length > 0" class="download-block">
     <div class="download-header">
       <i class="iconfont icon-xiazai download-header-icon"></i>
-      <span class="download-header-title">下载</span>
-      <span class="download-header-count">{{ items.length }} 个安装包</span>
+      <span class="download-header-title">下载说明</span>
+      <span class="download-header-count">{{ rows.length }} 个安装包</span>
     </div>
 
-    <div class="download-grid">
-      <div v-for="group in groups" :key="group.platform" class="download-card">
-        <div class="download-card-head">
-          <span class="download-platform">{{ group.platform }}</span>
-          <span class="download-platform-count">{{ group.items.length }} 个</span>
-        </div>
-
-        <a
-          v-for="(item, idx) in group.items"
-          :key="idx"
-          class="download-row"
-          :class="{ 'is-disabled': !item.url }"
-          :href="item.url || undefined"
-          :target="item.url ? '_blank' : undefined"
-          :rel="item.url ? 'noopener noreferrer' : undefined"
-          :title="item.file"
-        >
-          <span class="download-row-main">
-            <span class="download-row-desc">{{ stripPlatformPrefix(item.label) || item.label }}</span>
-            <span v-if="getFileExt(item.file)" class="download-row-ext">
-              {{ getFileExt(item.file) }}
-            </span>
-          </span>
-          <span class="download-row-action">
-            <svg
-              class="download-row-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            >
-              <path d="M12 4v10" />
-              <path d="m7.5 10 4.5 5 4.5-5" />
-              <path d="M4 19h16" />
-            </svg>
-            下载
-          </span>
-        </a>
+    <div class="download-table" role="table">
+      <div class="download-table-head" role="row">
+        <span>平台</span>
+        <span>架构</span>
+        <span>安装包</span>
       </div>
+
+      <a
+        v-for="(row, index) in rows"
+        :key="`${row.file}-${index}`"
+        class="download-table-row"
+        :class="{ 'is-disabled': !row.url }"
+        :href="row.url || undefined"
+        :target="row.url ? '_blank' : undefined"
+        :rel="row.url ? 'noopener noreferrer' : undefined"
+        :title="row.file"
+        role="row"
+      >
+        <span class="download-cell platform-cell">{{ row.platform }}</span>
+        <span class="download-cell arch-cell">{{ row.arch || '—' }}</span>
+        <span class="download-cell file-cell">
+          <span class="file-name">{{ row.file }}</span>
+          <span v-if="row.ext" class="file-ext">{{ row.ext }}</span>
+          <svg
+            class="file-download-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 4v10" />
+            <path d="m7.5 10 4.5 5 4.5-5" />
+            <path d="M4 19h16" />
+          </svg>
+        </span>
+      </a>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import {
-  groupDownloads,
-  stripPlatformPrefix,
-  getFileExt,
-  type DownloadItem,
-} from "../untils/markdownRenderer";
+import { getFileExt, type DownloadItem } from "../untils/markdownRenderer";
 
 const props = defineProps<{
   items: DownloadItem[];
 }>();
 
-const groups = computed(() => groupDownloads(props.items || []));
+const normalizePlatform = (value: string): string => {
+  if (/^windows/i.test(value)) return "Windows";
+  if (/^(mac\s*os|macintosh|os\s*x)/i.test(value)) return "macOS";
+  if (/^linux/i.test(value)) return "Linux";
+  if (/^(android|安卓)/i.test(value)) return "Android";
+  return value || "其他";
+};
+
+const rows = computed(() =>
+  (props.items || []).map((item) => {
+    const label = (item.label || "").trim();
+    const matched = label.match(
+      /^(windows|mac\s*os|macintosh|os\s*x|linux|android|安卓)[\s:：-]*(.*)$/i,
+    );
+    return {
+      platform: matched ? normalizePlatform(matched[1]) : normalizePlatform(label),
+      arch: matched ? matched[2].replace(/\s+/g, " ").trim() : "",
+      file: item.file || "",
+      url: item.url || "",
+      ext: getFileExt(item.file),
+    };
+  }),
+);
 </script>
 
 <style scoped>
 .download-block {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .download-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 10px;
+  padding-bottom: 9px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--border-color);
 }
@@ -93,140 +107,111 @@ const groups = computed(() => groupDownloads(props.items || []));
 }
 
 .download-header-count {
+  margin-left: auto;
   font-size: 12px;
   color: var(--text-tertiary);
 }
 
-.download-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-}
-
-.download-card {
-  display: flex;
-  flex-direction: column;
+.download-table {
   border: 1px solid var(--border-color);
-  border-radius: 12px;
+  border-radius: 10px;
   overflow: hidden;
   background: var(--dt-panel-solid, var(--card-bg));
 }
 
-.download-card-head {
-  display: flex;
+.download-table-head,
+.download-table-row {
+  display: grid;
+  grid-template-columns: 92px 88px minmax(0, 1fr);
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 12px;
-  background: var(--bg-tertiary);
-}
-
-.download-platform {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.download-platform-count {
-  font-size: 11px;
-  color: var(--text-tertiary);
-}
-
-.download-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 8px 12px;
+}
+
+.download-table-head {
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.download-table-row {
   border-top: 1px solid var(--border-color);
+  color: var(--text-primary);
   text-decoration: none;
-  cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.download-row:first-of-type {
-  border-top: none;
-}
-
-.download-row:hover {
+.download-table-row:hover {
   background: var(--color-primary-light);
 }
 
-.download-row-main {
+.download-cell {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.platform-cell {
+  font-weight: 600;
+}
+
+.arch-cell {
+  color: var(--text-secondary);
+}
+
+.file-cell {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex: 1;
+  color: #1890ff;
+}
+
+.file-name {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.download-row-desc {
-  font-size: 13px;
-  color: var(--text-primary);
-  line-height: 1.45;
-}
-
-.download-row-ext {
+.file-ext {
   flex-shrink: 0;
   padding: 0 5px;
   border: 1px solid var(--border-color);
   border-radius: 4px;
   background: var(--bg-tertiary);
+  color: var(--text-tertiary);
   font-size: 10px;
   line-height: 16px;
-  color: var(--text-tertiary);
   font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
-.download-row-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.file-download-icon {
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: var(--color-primary-light);
-  color: #1890ff;
-  font-size: 12px;
-  font-weight: 500;
-  transition: all 0.2s ease;
+  opacity: 0.75;
 }
 
-.download-row-icon {
-  width: 13px;
-  height: 13px;
-}
-
-.download-row:hover .download-row-action {
-  background: #1890ff;
-  color: #fff;
-}
-
-.download-row:hover .download-row-ext {
-  border-color: #b3d8ff;
-  color: #1890ff;
-}
-
-.download-row.is-disabled {
+.download-table-row.is-disabled {
   cursor: default;
   opacity: 0.55;
 }
 
-.download-row.is-disabled:hover {
+.download-table-row.is-disabled:hover {
   background: transparent;
 }
 
-.download-row.is-disabled:hover .download-row-action {
-  background: var(--color-primary-light);
-  color: #1890ff;
-}
-
-@media (max-width: 768px) {
-  .download-grid {
-    grid-template-columns: 1fr;
+@media (max-width: 640px) {
+  .download-table-head,
+  .download-table-row {
+    grid-template-columns: 72px 64px minmax(0, 1fr);
+    gap: 6px;
+    padding: 8px 10px;
   }
 
-  .download-row {
-    padding: 8px 10px;
+  .download-cell {
+    font-size: 12px;
   }
 }
 </style>

@@ -788,6 +788,35 @@ defineExpose({
   text-decoration: underline;
 }
 
+.details-content :deep(table) {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.details-content :deep(th),
+.details-content :deep(td) {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border-color);
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.5;
+  vertical-align: middle;
+}
+
+.details-content :deep(th) {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.details-content :deep(tr:last-child td) {
+  border-bottom: none;
+}
+
 .details-content-tail {
   margin-top: 12px;
   padding-top: 10px;

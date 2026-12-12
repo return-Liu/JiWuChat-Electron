@@ -263,7 +263,7 @@ export interface ParsedUpdateContent {
   after: string;
 }
 
-const DOWNLOAD_HEADING = /^#{1,4}[ \t]*下载[ \t]*$/m;
+const DOWNLOAD_HEADING = /^#{1,4}[ \t]*(?:下载(?:说明|地址|安装包)?|安装包下载|下载地址)[ \t]*$/m;
 const NEXT_HEADING = /\n#{1,4}[ \t]*\S/;
 const TABLE_DIVIDER = /^\|?[\s:|-]+\|?$/;
 const CELL_PLACEHOLDER = "\u0000";
@@ -295,11 +295,17 @@ const parseDownloadRows = (section: string): DownloadItem[] => {
     const cells = splitTableRow(row);
     if (cells.length === 0) return;
 
-    const label = (cells[0] || "").replace(/[*`_]/g, "").trim();
-    const linkCell = cells[1] || "";
+    const linkIndex = cells.findIndex((cell) => /\[[^\]]+\]\([^)\s]+\)/.test(cell));
+    const linkCell = linkIndex >= 0 ? cells[linkIndex] : cells[cells.length - 1] || "";
     const matched = linkCell.match(/\[([^\]]+)\]\(([^)\s]+)\)/);
     const file = (matched ? matched[1] : linkCell).replace(/[*`]/g, "").trim();
     const url = matched ? matched[2] : "";
+    const label = cells
+      .filter((_, index) => index !== linkIndex)
+      .join(" ")
+      .replace(/[*`_]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
 
     if (!label && !file) return;
     items.push({ label, file, url });
