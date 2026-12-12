@@ -99,9 +99,9 @@ defineEmits<{
 .call-bar-name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: #fff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -110,19 +110,21 @@ defineEmits<{
 
 .caller-name {
   color: #fff;
-  font-weight: 600;
-  max-width: 120px;
+  font-weight: 700;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .call-action {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
   font-weight: 400;
 }
 
 .call-type-label {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -151,8 +153,12 @@ defineEmits<{
 }
 
 .call-bar-status.status-warning {
-  color: #ff6b35;
-  font-weight: 600;
+  color: #ffd8c2;
+  background: rgba(255, 107, 53, 0.28);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
   animation: warningPulse 0.8s ease-in-out infinite;
 }
 
@@ -164,8 +170,8 @@ defineEmits<{
 }
 
 .call-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 50%;
   display: flex;
@@ -173,7 +179,7 @@ defineEmits<{
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s ease;
-  font-size: 16px;
+  font-size: 18px;
   color: #fff;
   background: transparent;
   outline: none;
@@ -184,17 +190,8 @@ defineEmits<{
   transform: scale(0.92);
 }
 
-.call-btn:hover {
-  transform: scale(1.08);
-}
-
 .call-btn.accept {
   background: #34c759;
-}
-
-.call-btn.accept:hover {
-  background: #2db84d;
-  box-shadow: 0 0 20px rgba(52, 199, 89, 0.4);
 }
 
 .call-btn.accept:active {
@@ -203,12 +200,7 @@ defineEmits<{
 }
 
 .call-btn.decline {
-  background: rgba(255, 255, 255, 0.12);
-}
-
-.call-btn.decline:hover {
-  background: #ff3b30;
-  box-shadow: 0 0 20px rgba(255, 59, 48, 0.4);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .call-btn.decline:active {
@@ -402,8 +394,5 @@ defineEmits<{
     transition: none !important;
   }
 
-  .call-btn:hover {
-    transform: none !important;
-  }
 }
 </style>

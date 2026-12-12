@@ -158,19 +158,20 @@ const toolTechs = [
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 28px 16px;
-  border-radius: 10px;
+  padding: 24px 16px;
+  border-radius: 14px;
   border: 1px solid var(--border-color);
+  background: var(--card-bg);
   transition: all 0.25s ease;
 }
 
 .stat-card:hover {
-  border-color: #5d33f6;
+  border-color: rgba(93, 51, 246, 0.45);
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(93, 51, 246, 0.08);
+  box-shadow: 0 6px 20px rgba(93, 51, 246, 0.1);
 }
 
-.dark .stat-card:hover {
+.home-dark .stat-card:hover {
   border-color: #8b5cf6;
   box-shadow: 0 4px 16px rgba(139, 92, 246, 0.12);
 }
@@ -182,7 +183,7 @@ const toolTechs = [
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
-.dark .stat-number {
+.home-dark .stat-number {
   color: #8b5cf6;
 }
 

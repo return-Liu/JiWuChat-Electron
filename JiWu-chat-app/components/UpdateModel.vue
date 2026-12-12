@@ -55,14 +55,15 @@
 
               <!-- 当前选中的版本详情 -->
               <template v-if="currentLog">
-                <div class="version-info">
-                  <span class="version-badge">版本 {{ currentLog.version }}</span>
+                <div class="version-hero">
+                  <div class="version-hero-main">
+                    <span class="version-badge">v{{ currentLog.version }}</span>
+                    <span v-if="currentLog.isImportant" class="version-important">重要更新</span>
+                  </div>
                   <span class="update-time">{{ formatTime(currentLog.createdAt) }}</span>
                 </div>
 
-                <div v-if="currentLog.title" class="update-title">
-                  {{ currentLog.title }}
-                </div>
+                <h2 v-if="currentLog.title" class="update-title">{{ currentLog.title }}</h2>
 
                 <div v-if="currentLog.summary" class="update-summary">
                   {{ currentLog.summary }}
@@ -80,8 +81,14 @@
                 </div>
 
                 <div class="update-details">
-                  <div class="details-title">详细内容</div>
-                  <div class="details-content" v-html="renderMarkdown(currentLog.content)"></div>
+                  <div v-if="parsedContent.before" class="details-content" v-html="renderMarkdown(parsedContent.before)"></div>
+
+                  <UpdateDownloadList
+                    v-if="parsedContent.downloads.length > 0"
+                    :items="parsedContent.downloads"
+                  />
+
+                  <div v-if="parsedContent.after" class="details-content details-content-tail" v-html="renderMarkdown(parsedContent.after)"></div>
                 </div>
               </template>
             </div>
@@ -135,7 +142,8 @@ import { useRouter } from "vue-router";
 import request from "../untils/request";
 import FeedbackModal from "./FeedbackModal.vue";
 import MediaPreview from "./MediaPreview.vue";
-import { renderMarkdown } from "../untils/markdownRenderer";
+import UpdateDownloadList from "./UpdateDownloadList.vue";
+import { renderMarkdown, splitDownloadSection } from "../untils/markdownRenderer";
 
 const router = useRouter();
 
@@ -165,6 +173,9 @@ const coverImages = computed(() => {
   if (!raw || typeof raw !== "string" || raw.trim() === "") return [];
   return raw.split(COVER_SEPARATOR).filter(Boolean);
 });
+
+// 拆出下载章节，用列表渲染
+const parsedContent = computed(() => splitDownloadSection(currentLog.value?.content));
 
 // 打开图片预览
 const openImagePreview = (index: number) => {
@@ -226,7 +237,7 @@ const handleViewAll = () => {
   }
   emit("update:visible", false);
   setTimeout(() => {
-    router.push("/versions/latest");
+    router.push("/versions/latest.html");
   }, 200);
 };
 
@@ -295,19 +306,24 @@ defineExpose({
 
 /* 弹窗容器 */
 .modal-container {
-  width: 560px;
+  display: flex;
+  flex-direction: column;
+  width: 620px;
   max-width: 92%;
+  max-height: 86vh;
   background: var(--dt-panel-solid, var(--card-bg));
-  border-radius: 16px;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.18);
+  border-radius: 18px;
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.06);
   overflow: hidden;
-  animation: modalIn 0.25s ease;
+  animation: modalIn 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
 }
 
 @keyframes modalIn {
   from {
     opacity: 0;
-    transform: scale(0.92) translateY(10px);
+    transform: scale(0.94) translateY(12px);
   }
   to {
     opacity: 1;
@@ -320,7 +336,8 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 20px 24px 16px;
+  flex-shrink: 0;
+  padding: 18px 22px;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -330,10 +347,23 @@ defineExpose({
   gap: 10px;
 }
 
+.header-left .iconfont {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--color-primary-light);
+  color: #1890ff;
+  font-size: 16px;
+}
+
 .header-title {
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 600;
   color: var(--text-primary);
+  letter-spacing: 0.2px;
 }
 
 .close-btn {
@@ -342,12 +372,13 @@ defineExpose({
   border: none;
   background: transparent;
   font-size: 22px;
+  line-height: 1;
   color: var(--text-tertiary);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 10px;
   transition: all 0.2s;
 }
 
@@ -358,13 +389,15 @@ defineExpose({
 
 /* 内容区域 */
 .modal-body {
-  padding: 20px 24px 16px;
-  max-height: 520px;
+  flex: 1;
+  min-height: 0;
+  padding: 18px 22px 20px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-body::-webkit-scrollbar {
-  width: 4px;
+  width: 6px;
 }
 
 .modal-body::-webkit-scrollbar-track {
@@ -372,12 +405,12 @@ defineExpose({
 }
 
 .modal-body::-webkit-scrollbar-thumb {
-  background: #d0d0d0;
-  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
 }
 
 .modal-body::-webkit-scrollbar-thumb:hover {
-  background: #b0b0b0;
+  background: rgba(128, 128, 128, 0.55);
 }
 
 /* 加载状态 */
@@ -410,7 +443,7 @@ defineExpose({
 .update-content {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
 }
 
 /* 版本选择器 */
@@ -418,18 +451,21 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
-  background: var(--bg-tertiary);
-  border-radius: 10px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  gap: 12px;
+  padding: 9px 12px 9px 14px;
+  background: var(--dt-panel-solid, var(--card-bg));
   border: 1px solid var(--border-color);
+  border-radius: 12px;
+  cursor: pointer;
   user-select: none;
+  transition:
+    border-color 0.2s ease,
+    background 0.2s ease;
 }
 
 .version-selector:hover {
+  border-color: #1890ff;
   background: var(--bg-tertiary);
-  border-color: var(--border-color);
 }
 
 .version-selector-left {
@@ -439,13 +475,13 @@ defineExpose({
 }
 
 .version-selector-left .iconfont {
-  font-size: 16px;
+  font-size: 15px;
   color: #1890ff;
 }
 
 .version-selector-label {
   font-size: 13px;
-  color: var(--text-primary);
+  color: var(--text-secondary);
   font-weight: 500;
 }
 
@@ -457,9 +493,12 @@ defineExpose({
 }
 
 .current-version {
-  font-size: 13px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--color-primary-light);
+  font-size: 12px;
+  font-weight: 600;
   color: #1890ff;
-  font-weight: 500;
 }
 
 .version-selector-right .iconfont {
@@ -487,27 +526,28 @@ defineExpose({
 .version-list {
   background: var(--dt-panel-solid, var(--card-bg));
   border: 1px solid var(--border-color);
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  max-height: 260px;
-  overflow-y: auto;
+  border-radius: 12px;
+  overflow: hidden auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+  max-height: 240px;
 }
 
 .version-list::-webkit-scrollbar {
-  width: 4px;
+  width: 6px;
 }
 
 .version-list::-webkit-scrollbar-thumb {
-  background: #d0d0d0;
-  border-radius: 4px;
+  background: rgba(128, 128, 128, 0.35);
+  border-radius: 6px;
 }
 
 .version-item {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 9px 14px;
   cursor: pointer;
   transition: background 0.2s ease;
   border-bottom: 1px solid var(--border-color);
@@ -523,6 +563,17 @@ defineExpose({
 
 .version-item.active {
   background: var(--color-primary-light);
+}
+
+.version-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #1890ff;
 }
 
 .version-item-left {
@@ -559,45 +610,64 @@ defineExpose({
 }
 
 /* 版本详情 */
-.version-info {
+.version-hero {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px 12px;
+}
+
+.version-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .version-badge {
-  display: inline-block;
-  padding: 4px 14px;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 8px;
   background: var(--color-primary-light);
-  border-radius: 6px;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 600;
+  letter-spacing: 0.3px;
   color: #1890ff;
 }
 
+.version-important {
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(255, 77, 79, 0.12);
+  font-size: 11px;
+  font-weight: 500;
+  color: #ff4d4f;
+}
+
 .update-time {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-tertiary);
 }
 
 .update-title {
-  font-size: 20px;
-  font-weight: 600;
+  margin: 12px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1.45;
   color: var(--text-primary);
-  line-height: 1.6;
-  margin: 2px 0;
 }
 
 .update-summary {
-  font-size: 14px;
-  color: var(--text-secondary);
-  line-height: 1.8;
-  padding: 12px 16px;
+  margin: 10px 0 2px;
+  padding: 10px 14px;
+  border-left: 3px solid #1890ff;
+  border-radius: 0 10px 10px 0;
   background: var(--bg-tertiary);
-  border-radius: 10px;
-  margin: 4px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.7;
 }
 
 /* 封面图样式 */
@@ -605,86 +675,132 @@ defineExpose({
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 12px 0;
+  margin: 12px 0 4px;
 }
 
 .cover-gallery-img {
-  width: calc(33.33% - 6px);
-  max-width: 160px;
+  width: calc(50% - 4px);
+  max-width: 260px;
   aspect-ratio: 16 / 9;
-  border-radius: 8px;
+  border-radius: 10px;
   border: 1px solid var(--border-color);
   cursor: pointer;
-  /* object-fit: cover; */
-  transition: transform 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-/* .cover-gallery-img:hover {
-  transform: scale(1.03);
-} */
+.cover-gallery-img:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+}
 
 /* 更新详情 */
 .update-details {
-  margin-top: 4px;
-}
-
-.details-title {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary);
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 2px solid var(--border-color);
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border-color);
 }
 
 /* 更新内容样式 */
 .details-content {
-  font-size: 14px;
-  color: var(--text-primary);
-  line-height: 1.8;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+  line-height: 1.75;
 }
 
 .details-content :deep(h1),
-.details-content :deep(h2) {
-  font-size: 20px;
-  font-weight: 700;
+.details-content :deep(h2),
+.details-content :deep(h3) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 8px;
+  padding: 0;
+  border: none;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
   color: var(--text-primary);
-  padding: 16px 0 10px;
-  margin: 8px 0 12px;
-  border-bottom: 2px solid var(--border-color);
 }
 
-.details-content :deep(h3) {
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--text-primary);
-  padding: 16px 0 10px;
-  margin: 8px 0 12px;
-  border-bottom: 2px solid var(--border-color);
+.details-content :deep(h1:first-child),
+.details-content :deep(h2:first-child),
+.details-content :deep(h3:first-child) {
+  margin-top: 2px;
+}
+
+.details-content :deep(h1)::before,
+.details-content :deep(h2)::before,
+.details-content :deep(h3)::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: #1890ff;
 }
 
 .details-content :deep(ul) {
-  margin: 4px 0 6px;
-  padding-left: 20px;
-  list-style-type: disc;
+  margin: 6px 0 10px;
+  padding-left: 0;
+  list-style: none;
 }
 
 .details-content :deep(li) {
-  margin: 2px 0;
-  padding: 2px 0;
-  color: var(--text-primary);
-  line-height: 1.8;
+  position: relative;
+  margin: 3px 0;
+  padding-left: 16px;
+  color: var(--text-secondary);
+  line-height: 1.75;
 }
 
-.details-content :deep(li::marker) {
-  color: #1890ff;
+.details-content :deep(li)::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #1890ff;
+  opacity: 0.75;
+}
+
+.details-content :deep(li strong) {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .details-content :deep(p) {
-  color: var(--text-primary);
-  line-height: 1.8;
   margin: 6px 0;
+  color: var(--text-secondary);
+  line-height: 1.75;
 }
+
+.details-content :deep(a) {
+  color: #1890ff;
+  word-break: break-all;
+  text-decoration: none;
+}
+
+.details-content :deep(a:hover) {
+  text-decoration: underline;
+}
+
+.details-content-tail {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+}
+
+.details-content-tail :deep(p) {
+  margin: 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+}
+
+
 
 /* 空状态 */
 .empty-state {
@@ -707,7 +823,9 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 24px 18px;
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 12px 22px;
   border-top: 1px solid var(--border-color);
   background: var(--bg-tertiary);
 }
@@ -719,7 +837,7 @@ defineExpose({
 
 .footer-right {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   align-items: center;
 }
 
@@ -727,42 +845,45 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 7px 12px;
   background: transparent;
   border: none;
   color: var(--text-tertiary);
   font-size: 13px;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: 8px;
   transition: all 0.2s ease;
 }
 
 .btn-feedback:hover {
   color: #1890ff;
+  background: var(--color-primary-light);
 }
 
 .btn-feedback .iconfont {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .btn-default,
 .btn-primary {
-  padding: 10px 28px;
-  border-radius: 8px;
-  font-size: 14px;
+  padding: 9px 20px;
+  border-radius: 10px;
+  font-size: 13px;
   cursor: pointer;
-  transition: all 0.25s;
+  transition: all 0.22s ease;
   border: none;
   font-weight: 500;
 }
 
 .btn-default {
-  background: var(--bg-tertiary);
+  background: transparent;
+  border: 1px solid var(--border-color);
   color: var(--text-secondary);
 }
 
 .btn-default:hover {
-  background: var(--bg-secondary);
+  border-color: #1890ff;
+  color: #1890ff;
 }
 
 .btn-primary {
@@ -772,12 +893,11 @@ defineExpose({
 
 .btn-primary:hover:not(:disabled) {
   background: #40a9ff;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(24, 144, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(24, 144, 255, 0.32);
 }
 
 .btn-primary:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.98);
 }
 
 .btn-primary:disabled {
@@ -801,16 +921,16 @@ defineExpose({
   .modal-container {
     width: 100%;
     max-width: 95%;
-    border-radius: 12px;
+    max-height: 88vh;
+    border-radius: 14px;
   }
 
   .modal-header {
-    padding: 16px 18px 12px;
+    padding: 14px 16px;
   }
 
   .modal-body {
-    padding: 16px 18px 12px;
-    max-height: 450px;
+    padding: 14px 16px 16px;
   }
 
   .header-title {
@@ -835,8 +955,8 @@ defineExpose({
 
   .modal-footer {
     flex-direction: column-reverse;
-    gap: 10px;
-    padding: 12px 18px 16px;
+    gap: 8px;
+    padding: 10px 16px 14px;
   }
 
   .footer-left {

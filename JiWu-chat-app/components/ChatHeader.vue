@@ -170,7 +170,8 @@ const openUpdateModal = () => {
 
 const checkUpdateStatus = async () => {
   try {
-    const res = await request.get("/updatelogs/latest");
+    // 跳过去重：避免与 UpdateReminderModal 等组件的并发同 URL 请求互相 abort，导致首屏版本为空
+    const res = await request.get("/updatelogs/latest", { disableDedup: true });
     let latestData = null;
     if (res && res.data) {
       latestData = res.data;
@@ -242,11 +243,8 @@ const emit = defineEmits<Emits>();
  * 头部图标颜色：个性装扮（动态背景）时跟随壁纸吸色，
  * 否则沿用主题文字色（浅色主题深色图标、深色主题浅色图标）。
  */
-const headerIconColor = computed(() =>
-  siderColorStore.hasDynamicBackground
-    ? siderColorStore.dynamicAccentIcon
-    : props.currentColorPalette.text,
-);
+// 头部图标始终用默认文字色，不随壁纸吸色变化
+const headerIconColor = computed(() => props.currentColorPalette.text);
 
 const isCurrentUser = computed(() => {
   return props.activeContact.id == userStore.user?.id;
@@ -569,14 +567,6 @@ onBeforeUnmount(() => {
 .chat-header-container.has-dynamic-bg .online-status-text.online {
   color: #4ade80;
 }
-/* 头部操作图标：动态主题下用壁纸吸色渲染，跟随壁纸主色而非固定白色 */
-.chat-header-container.has-dynamic-bg .chat-header-actions .iconfont,
-.chat-header-container.has-dynamic-bg .chat-header-menu-btn,
-.chat-header-container.has-dynamic-bg .chat-header-actions .icon {
-  color: var(--dt-accent-icon, #ffffff);
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
-}
-
 .update-entry-left {
   display: flex;
   align-items: center;

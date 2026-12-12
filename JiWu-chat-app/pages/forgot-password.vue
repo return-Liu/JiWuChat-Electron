@@ -11,7 +11,7 @@
         <p class="electron-subtitle">验证注册邮箱，重设你的登录密码</p>
       </div>
 
-      <!-- 步骤 0：验证邮箱 -->
+      <!-- 步骤 0：仅邮箱 -->
       <template v-if="activeStep === 0">
         <div class="electron-field">
           <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -31,7 +31,15 @@
           />
         </div>
 
-        <div v-if="isEmailValid && verifyForm.email.trim() !== ''" class="electron-field">
+        <button class="electron-submit-btn" :disabled="loading" @click="handleEmailNext">
+          {{ loading ? "发送中..." : "下一步" }}
+        </button>
+      </template>
+
+      <!-- 步骤 1：验证码（独立界面） -->
+      <template v-else-if="activeStep === 1">
+        <p class="electron-step-tip">验证码已发送至 {{ verifyForm.email }}</p>
+        <div class="electron-field">
           <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
               d="M12 2 4 6v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10V6l-8-4Zm0 6a2 2 0 1 1 0 4 2 2 0 0 1 0-4Zm3.5 9h-7v-1c0-1.7 1.6-3 3.5-3s3.5 1.3 3.5 3v1Z"
@@ -59,10 +67,11 @@
         <button class="electron-submit-btn" :disabled="loading" @click="handleVerifySubmit">
           {{ loading ? "验证中..." : "验证并继续" }}
         </button>
+        <p class="electron-step-back" @click="activeStep = 0">返回修改邮箱</p>
       </template>
 
-      <!-- 步骤 1：重置密码 -->
-      <template v-else-if="activeStep === 1">
+      <!-- 步骤 2：重置密码 -->
+      <template v-else-if="activeStep === 2">
         <div class="electron-field">
           <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
@@ -102,8 +111,8 @@
         </button>
       </template>
 
-      <!-- 步骤 2：成功 -->
-      <template v-else-if="activeStep === 2">
+      <!-- 步骤 3：成功 -->
+      <template v-else-if="activeStep === 3">
         <div class="electron-success">
           <i class="iconfont icon-duihao electron-success-icon"></i>
           <p class="electron-success-title">密码重置成功</p>
@@ -112,7 +121,7 @@
         </div>
       </template>
 
-      <div v-if="activeStep !== 2" class="electron-links">
+      <div v-if="activeStep !== 3" class="electron-links">
         <span class="electron-link" @click="goToLogin">已记得密码？前往登录</span>
       </div>
     </div>
@@ -142,15 +151,36 @@
             />
           </a-form-item>
 
-          <a-form-item
-            v-if="isEmailValid && verifyForm.email.trim() !== ''"
-            prop="verificationCode"
-          >
+          <a-form-item>
+            <a-button
+              type="primary"
+              @click="handleEmailNext"
+              class="submit-btn"
+              :loading="loading"
+              size="large"
+              block
+            >
+              下一步
+            </a-button>
+          </a-form-item>
+        </a-form>
+      </div>
+
+      <!-- Web 步骤1：验证码独立界面 -->
+      <div v-if="activeStep === 1" class="step-content">
+        <p class="step-tip">验证码已发送至 {{ verifyForm.email }}</p>
+        <a-form
+          :model="verifyForm"
+          class="forgot-password-form"
+          @submit.prevent
+        >
+          <a-form-item prop="verificationCode">
             <a-input
               :value="verifyForm.verificationCode"
               placeholder="请输入6位验证码"
               size="large"
               class="input-item"
+              :maxlength="6"
               :disabled="loading"
               @update:value="verifyForm.verificationCode = $event"
             >
@@ -176,11 +206,13 @@
             >
               验证并继续
             </a-button>
+            <a-button type="link" @click="activeStep = 0" block>返回修改邮箱</a-button>
           </a-form-item>
         </a-form>
       </div>
 
-      <div v-if="activeStep === 1" class="step-content">
+      <!-- Web 步骤2：重置密码 -->
+      <div v-if="activeStep === 2" class="step-content">
         <a-form
           :model="resetForm"
           :rules="resetRules"
@@ -225,7 +257,7 @@
         </a-form>
       </div>
 
-      <div v-if="activeStep === 2" class="step-content success-content">
+      <div v-if="activeStep === 3" class="step-content success-content">
         <a-result status="success" title="密码重置成功" sub-title="请使用新密码登录">
           <template #extra>
             <a-button type="primary" @click="goToLogin" size="large"> 返回登录 </a-button>
@@ -233,7 +265,7 @@
         </a-result>
       </div>
 
-      <p class="login-link" v-if="activeStep !== 2">
+      <p class="login-link" v-if="activeStep !== 3">
         已记得密码？
         <a-button type="link" @click="goToLogin" :disabled="loading"> 前往登录 </a-button>
       </p>
@@ -347,32 +379,34 @@ const resetRules = {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** 步骤0：校验邮箱并发送验证码，进入步骤1（验证码独立界面） */
+const handleEmailNext = async () => {
+  const email = verifyForm.value.email.trim();
+  if (!email) {
+    message.warning("请输入注册邮箱");
+    return;
+  }
+  if (!EMAIL_REGEX.test(email)) {
+    message.warning("请输入正确的邮箱格式");
+    return;
+  }
+  // handleSendCodeClick 内部会走极验 → 发送验证码
+  await handleSendCodeClick(true);
+  activeStep.value = 1;
+};
+
 const handleVerifySubmit = async () => {
-  // 桌面端用原生 input，没有 a-form 可校验，这里手动校验
-  if (isElectronEnv.value) {
-    const email = verifyForm.value.email.trim();
-    if (!email) {
-      message.warning("请输入注册邮箱");
-      return;
-    }
-    if (!EMAIL_REGEX.test(email)) {
-      message.warning("请输入正确的邮箱格式");
-      return;
-    }
-    if (!/^\d{6}$/.test(verifyForm.value.verificationCode)) {
-      message.warning("请输入6位邮箱验证码");
-      return;
-    }
-  } else {
-    const valid = await verifyFormRef.value?.validate().catch(() => false);
-    if (!valid) return;
+  // 步骤1：只校验验证码
+  if (!/^\d{6}$/.test(verifyForm.value.verificationCode)) {
+    message.warning("请输入6位邮箱验证码");
+    return;
   }
 
   loading.value = true;
   try {
     const response = await request.post("/auth/verify-reset-code", verifyForm.value);
     message.success(response.data?.message || "验证成功");
-    activeStep.value = 1;
+    activeStep.value = 2;
   } catch (err: any) {
     message.error(getErrorMessage(err, "验证失败"));
   } finally {
@@ -402,7 +436,7 @@ const handleResetSubmit = async () => {
       newPassword: resetForm.value.newPassword,
     });
     message.success(response.data?.message || "密码重置成功");
-    activeStep.value = 2;
+    activeStep.value = 3;
   } catch (err: any) {
     message.error(getErrorMessage(err, "重置失败"));
   } finally {
@@ -412,8 +446,9 @@ const handleResetSubmit = async () => {
 
 /** 回车提交：按当前步骤分派，避免重置密码步骤误触发验证码校验 */
 const handleEnterKey = () => {
-  if (activeStep.value === 0) handleVerifySubmit();
-  else if (activeStep.value === 1) handleResetSubmit();
+  if (activeStep.value === 0) handleEmailNext();
+  else if (activeStep.value === 1) handleVerifySubmit();
+  else if (activeStep.value === 2) handleResetSubmit();
 };
 
 const goToLogin = () => router.push("/login");
@@ -477,6 +512,24 @@ const goToLogin = () => router.push("/login");
     margin: 0;
     letter-spacing: 2px;
     font-weight: 400;
+  }
+
+  .electron-step-tip {
+    font-size: 12px;
+    color: var(--ink-500);
+    margin: 0 0 4px;
+  }
+
+  .electron-step-back {
+    margin: 12px 0 0;
+    text-align: center;
+    font-size: 12px;
+    color: var(--ink-500);
+    cursor: pointer;
+
+    &:hover {
+      color: var(--brand-primary);
+    }
   }
 }
 
@@ -710,6 +763,12 @@ const goToLogin = () => router.push("/login");
 
 .step-content {
   margin-bottom: 16px;
+
+  .step-tip {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0 0 16px;
+  }
 }
 
 .forgot-password-form {

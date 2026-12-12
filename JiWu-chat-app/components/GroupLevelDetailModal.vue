@@ -5,7 +5,9 @@
         <div class="modal-content">
           <!-- 顶部导航 -->
           <div class="modal-header">
-            <button class="back-btn" @click="handleClose">返回</button>
+            <button class="back-btn" @click="handleClose" aria-label="返回">
+              <i class="iconfont icon-arrow-right back-icon"></i>
+            </button>
             <span class="header-title">{{ groupName }}</span>
             <span class="header-placeholder"></span>
           </div>
@@ -52,7 +54,7 @@
                   class="progress-fill"
                   :style="{
                     width: progressPercentage + '%',
-                    background: progressPercentage >= 100 ? '#52c41a' : '#1677ff',
+                    background: progressPercentage >= 100 ? '#52c41a' : '#409eff',
                   }"
                 ></div>
               </div>
@@ -91,7 +93,10 @@
 
             <!-- 特权列表 -->
             <div class="privileges-section">
-              <div class="section-title">等级特权</div>
+              <div class="section-title">
+                <i class="iconfont icon-zhuanshuhuizhang section-icon"></i>
+                等级特权
+              </div>
               <div class="privileges-grid">
                 <div
                   v-for="(privilege, index) in privileges"
@@ -108,7 +113,10 @@
 
             <!-- 规则说明 -->
             <div class="rules-section">
-              <div class="section-title">等级规则</div>
+              <div class="section-title">
+                <i class="iconfont icon-xiangqingxinxi section-icon"></i>
+                等级规则
+              </div>
               <div class="rules-list">
                 <div class="rule-item">· 等级根据发言数提升，每级所需消息数固定</div>
                 <div class="rule-item">· 1～10级升级较快，快速体验成长乐趣</div>
@@ -176,9 +184,9 @@ const privileges = [
     name: "专属徽章",
     desc: "解锁等级专属徽章",
     style: {
-      background: "#e8f4fd",
-      color: "#1677ff",
-      border: "1px solid #bae0ff",
+      background: "rgba(22, 119, 255, 0.12)",
+      color: "#409eff",
+      border: "1px solid rgba(22, 119, 255, 0.3)",
     },
   },
   {
@@ -186,9 +194,9 @@ const privileges = [
     name: "个性头衔",
     desc: "自定义炫酷头衔",
     style: {
-      background: "#fef3e8",
+      background: "rgba(250, 140, 22, 0.12)",
       color: "#fa8c16",
-      border: "1px solid #ffd9b3",
+      border: "1px solid rgba(250, 140, 22, 0.3)",
     },
   },
   {
@@ -196,9 +204,9 @@ const privileges = [
     name: "互动标识",
     desc: "点亮互动标识",
     style: {
-      background: "#ecfdf3",
+      background: "rgba(82, 196, 26, 0.12)",
       color: "#52c41a",
-      border: "1px solid #b7eb8f",
+      border: "1px solid rgba(82, 196, 26, 0.3)",
     },
   },
   {
@@ -206,9 +214,9 @@ const privileges = [
     name: "专属权限",
     desc: "解锁高级权限",
     style: {
-      background: "#f5f0ff",
-      color: "#722ed1",
-      border: "1px solid #d3adf7",
+      background: "rgba(114, 46, 209, 0.12)",
+      color: "#a78bfa",
+      border: "1px solid rgba(114, 46, 209, 0.3)",
     },
   },
 ];
@@ -384,7 +392,7 @@ const progressPercentage = computed(() => {
   left: 0;
   width: 100vw;
   height: 100vh;
-  background: var(--bg-tertiary);
+  background: var(--bg-primary);
   z-index: 9999;
   overflow: hidden;
 }
@@ -394,7 +402,7 @@ const progressPercentage = computed(() => {
   height: 100%;
   display: flex;
   flex-direction: column;
-  background: var(--bg-tertiary);
+  background: var(--bg-primary);
 }
 
 /* 顶部导航 */
@@ -409,17 +417,26 @@ const progressPercentage = computed(() => {
   flex-shrink: 0;
 
   .back-btn {
-    padding: 6px 12px;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     border: none;
-    border-radius: 6px;
+    border-radius: 50%;
     background: transparent;
     cursor: pointer;
-    font-size: 15px;
-    color: #1677ff;
+    color: var(--text-primary);
     transition: background 0.2s;
 
     &:hover {
       background: var(--bg-tertiary);
+    }
+
+    .back-icon {
+      display: inline-block;
+      transform: rotate(180deg);
+      font-size: 20px;
     }
   }
 
@@ -464,7 +481,7 @@ const progressPercentage = computed(() => {
       height: 64px;
       border-radius: 50%;
       object-fit: cover;
-      border: 2px solid #ffffff;
+      border: 2px solid var(--card-bg);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
@@ -472,14 +489,14 @@ const progressPercentage = computed(() => {
       width: 64px;
       height: 64px;
       border-radius: 50%;
-      background: #1677ff;
-      color: #ffffff;
+      background: #409eff;
+      color: #fff;
       font-size: 24px;
       font-weight: 500;
       display: flex;
       align-items: center;
       justify-content: center;
-      border: 2px solid #ffffff;
+      border: 2px solid var(--card-bg);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
 
@@ -492,10 +509,10 @@ const progressPercentage = computed(() => {
       border-radius: 10px;
       font-size: 10px;
       font-weight: 600;
-      color: #ffffff;
+      color: #fff;
       white-space: nowrap;
-      background: #1677ff;
-      border: 2px solid #ffffff;
+      background: #409eff;
+      border: 2px solid var(--card-bg);
     }
   }
 
@@ -512,7 +529,7 @@ const progressPercentage = computed(() => {
 
     .user-title {
       font-size: 13px;
-      color: #8c8c8c;
+      color: var(--text-secondary);
       margin-bottom: 6px;
     }
 
@@ -521,10 +538,10 @@ const progressPercentage = computed(() => {
       align-items: center;
       gap: 4px;
       font-size: 13px;
-      color: #8c8c8c;
+      color: var(--text-secondary);
 
       .stat-divider {
-        color: #d9d9d9;
+        color: var(--border-color);
       }
     }
   }
@@ -544,7 +561,7 @@ const progressPercentage = computed(() => {
 
     .label {
       font-size: 12px;
-      color: #8c8c8c;
+      color: var(--text-secondary);
     }
 
     .value {
@@ -586,13 +603,13 @@ const progressPercentage = computed(() => {
 
     .label {
       font-size: 12px;
-      color: #8c8c8c;
+      color: var(--text-secondary);
     }
 
     .value {
       font-size: 18px;
       font-weight: 600;
-      color: #1677ff;
+      color: #409eff;
       margin-top: 2px;
     }
   }
@@ -620,7 +637,7 @@ const progressPercentage = computed(() => {
 
     .stat-label {
       font-size: 12px;
-      color: #8c8c8c;
+      color: var(--text-secondary);
     }
   }
 }
@@ -633,10 +650,18 @@ const progressPercentage = computed(() => {
   margin-bottom: 12px;
 
   .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 16px;
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: 12px;
+
+    .section-icon {
+      font-size: 18px;
+      color: #409eff;
+    }
   }
 
   .privileges-grid {
@@ -684,16 +709,24 @@ const progressPercentage = computed(() => {
   padding: 16px;
 
   .section-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     font-size: 16px;
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: 12px;
+
+    .section-icon {
+      font-size: 18px;
+      color: #409eff;
+    }
   }
 
   .rules-list {
     .rule-item {
       font-size: 13px;
-      color: #595959;
+      color: var(--text-secondary);
       line-height: 1.8;
       padding: 4px 0;
     }

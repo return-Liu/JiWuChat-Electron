@@ -38,7 +38,14 @@
             <!-- 更新内容 -->
             <div class="update-details">
               <div class="details-title">详细内容</div>
-              <div class="details-content" v-html="renderMarkdown(latestLog.content)"></div>
+              <div v-if="parsedContent.before" class="details-content" v-html="renderMarkdown(parsedContent.before)"></div>
+
+              <UpdateDownloadList
+                v-if="parsedContent.downloads.length > 0"
+                :items="parsedContent.downloads"
+              />
+
+              <div v-if="parsedContent.after" class="details-content" v-html="renderMarkdown(parsedContent.after)"></div>
             </div>
           </div>
 
@@ -59,10 +66,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from "vue";
+import { ref, onMounted, watch, computed } from "vue";
 import { useRouter } from "vue-router";
 import request from "../untils/request";
-import { renderMarkdown } from "../untils/markdownRenderer";
+import {
+  renderMarkdown,
+  splitDownloadSection,
+} from "../untils/markdownRenderer";
+import UpdateDownloadList from "./UpdateDownloadList.vue";
 
 const router = useRouter();
 
@@ -77,6 +88,9 @@ const emit = defineEmits<{
 const loading = ref(false);
 const latestVersion = ref("");
 const latestLog = ref<any>(null);
+
+// 拆出下载章节，用列表渲染
+const parsedContent = computed(() => splitDownloadSection(latestLog.value?.content));
 
 // 格式化时间
 const formatTime = (timeStr: string) => {
@@ -118,14 +132,14 @@ const handleUpdate = () => {
   }
   emit("update:visible", false);
   setTimeout(() => {
-    router.push("/versions/latest");
+    router.push("/versions/latest.html");
   }, 200);
 };
 
 const checkVersionUpdate = async () => {
   try {
     loading.value = true;
-    const res = await request.get("/updatelogs/latest");
+    const res = await request.get("/updatelogs/latest", { disableDedup: true });
 
     let latestData = null;
     if (res && res.data) {
@@ -273,12 +287,12 @@ onMounted(async () => {
 }
 
 .modal-body::-webkit-scrollbar-thumb {
-  background: #d0d0d0;
+  background: var(--border-color);
   border-radius: 4px;
 }
 
 .modal-body::-webkit-scrollbar-thumb:hover {
-  background: #b0b0b0;
+  background: var(--text-tertiary);
 }
 
 /* 加载状态 */
@@ -325,11 +339,11 @@ onMounted(async () => {
 .version-badge {
   display: inline-block;
   padding: 4px 14px;
-  background: #e6f0ff;
+  background: rgba(64, 158, 255, 0.12);
   border-radius: 6px;
   font-size: 14px;
   font-weight: 600;
-  color: #1890ff;
+  color: #409eff;
 }
 
 .update-time {
@@ -382,7 +396,7 @@ onMounted(async () => {
   color: var(--text-primary);
   padding: 16px 0 10px;
   margin: 8px 0 12px;
-  border-bottom: 2px solid #e8ecf0;
+  border-bottom: 2px solid var(--border-color);
 }
 
 .details-content :deep(ul) {
@@ -394,81 +408,18 @@ onMounted(async () => {
 .details-content :deep(li) {
   margin: 2px 0;
   padding: 2px 0;
-  color: #444;
+  color: var(--text-primary);
   line-height: 1.8;
 }
 
 .details-content :deep(li::marker) {
-  color: #1890ff;
+  color: #409eff;
 }
 
 .details-content :deep(p) {
-  color: #444;
+  color: var(--text-primary);
   line-height: 1.8;
   margin: 6px 0;
-}
-
-/* ============ Markdown 表格样式 ============ */
-.details-content :deep(table) {
-  width: 100%;
-  border-collapse: collapse;
-  margin: 12px 0;
-  font-size: 13px;
-  table-layout: fixed; /* 关键：固定布局，防止长文件名撑爆 */
-  word-break: break-all; /* 关键：长英文/文件名强制换行 */
-}
-
-.details-content :deep(thead) {
-  background: var(--bg-tertiary);
-}
-
-.details-content :deep(th) {
-  padding: 10px 12px;
-  text-align: left;
-  font-weight: 600;
-  color: var(--text-primary);
-  border: 1px solid #e8ecf0;
-  white-space: nowrap; /* 表头尽量不换行 */
-}
-
-.details-content :deep(td) {
-  padding: 10px 12px;
-  color: #444;
-  border: 1px solid #e8ecf0;
-  line-height: 1.6;
-  vertical-align: top;
-  word-break: break-all; /* 文件名太长时换行 */
-}
-
-/* 斑马纹，提升可读性 */
-.details-content :deep(tbody tr:nth-child(even)) {
-  background: #fafbfc;
-}
-
-.details-content :deep(tbody tr:hover) {
-  background: #f0f7ff;
-}
-
-/* 列宽控制：第一列平台名窄一点，第二列安装包宽一点 */
-.details-content :deep(th:first-child),
-.details-content :deep(td:first-child) {
-  width: 34%;
-}
-
-.details-content :deep(th:last-child),
-.details-content :deep(td:last-child) {
-  width: 66%;
-}
-
-/* 文件名用 code 包裹时的样式 */
-.details-content :deep(td code) {
-  background: #f0f2f5;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  color: #d63384;
-  word-break: break-all;
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
 }
 
 /* 空状态 */
@@ -600,30 +551,5 @@ onMounted(async () => {
     padding-left: 16px;
   }
 
-  /* ============ 移动端表格适配 ============ */
-  .details-content :deep(table) {
-    font-size: 12px;
-    margin: 10px 0;
-  }
-
-  .details-content :deep(th),
-  .details-content :deep(td) {
-    padding: 8px 8px;
-  }
-
-  .details-content :deep(th:first-child),
-  .details-content :deep(td:first-child) {
-    width: 38%;
-  }
-
-  .details-content :deep(th:last-child),
-  .details-content :deep(td:last-child) {
-    width: 62%;
-  }
-
-  .details-content :deep(td code) {
-    font-size: 11px;
-    padding: 1px 4px;
-  }
 }
 </style>

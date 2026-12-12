@@ -63,7 +63,11 @@
 
     <!-- 主内容区域 -->
     <div class="main-content-area" @click="handleMainAreaClick">
-      <div class="chat-content-wrapper" :class="{ 'with-search': showSearchPanel }">
+      <div
+        class="chat-content-wrapper"
+        :class="{ 'with-search': showSearchPanel }"
+        @contextmenu="handleChatAreaContextMenu"
+      >
         <MessageDisplay
           :active-contact="activeContact"
           :show-join-group-notice="!!showJoinGroupNotice"
@@ -267,6 +271,24 @@
         />
       </Teleport>
 
+      <!-- 聊天区空白右键菜单：清屏 -->
+      <Teleport to="body">
+        <Transition name="menu-pop">
+          <div
+            v-if="chatMenuVisible"
+            class="chat-clear-menu"
+            :style="{ top: chatMenuPosition.y + 'px', left: chatMenuPosition.x + 'px' }"
+            @contextmenu.prevent
+            @click.stop
+          >
+            <div class="chat-clear-item" @click="handleChatClearScreen">
+              <i class="iconfont icon-shanchu"></i>
+              <span>清屏 / 清除聊天记录</span>
+            </div>
+          </div>
+        </Transition>
+      </Teleport>
+
       <!-- 转发选择器 -->
       <ForwardMessageModal
         :visible="showForwardModal"
@@ -299,6 +321,7 @@ import {
   watch,
   onMounted,
   onUnmounted,
+  shallowRef,
   type Ref,
   type ComponentPublicInstance,
 } from "vue";
@@ -331,6 +354,7 @@ import {
   handleRemarkKeyUp,
   saveGroupRule,
   handleMoreActionCommand,
+  type ChatAreaManagerOptions,
 } from "../untils/chatAreaManager";
 
 import {
@@ -582,6 +606,8 @@ const previewFileInfo = ref<{
 // 右键菜单相关
 const contextMenuVisible = ref(false); // 右键菜单显示状态
 const contextMenuPosition = ref({ x: 0, y: 0 }); // 右键菜单位置
+const chatMenuVisible = ref(false); // 聊天区空白右键菜单
+const chatMenuPosition = ref({ x: 0, y: 0 });
 const selectedMessage = ref<ChatMessage | null>(null); // 选中的消息
 const selectedBubbleElement = ref<HTMLElement | null>(null); // 选中的消息气泡DOM元素
 const replyTarget = ref<ChatMessage | null>(null); // 引用回复的目标消息
@@ -803,6 +829,10 @@ const insertEmoji = (emoji: string) => {
 const handleClickOutside = (e: Event) => {
   const target = e.target as Element;
 
+  if (!target.closest(".chat-clear-menu") && !target.closest(".chat-content-wrapper")) {
+    chatMenuVisible.value = false;
+  }
+
   // 判断点击目标是否在表情包选择器/工具栏/输入框外
   if (
     !target.closest(".emoji-picker") &&
@@ -814,95 +844,77 @@ const handleClickOutside = (e: Event) => {
 };
 
 // 选择媒体文件（图片或视频）- 统一处理图片和视频选择
-const selectMedia = () => {
+const processMediaFiles = (files: File[]) => {
+  const imageFiles = files.filter((file) => file.type.startsWith("image/"));
+  const videoFiles = files.filter((file) => file.type.startsWith("video/"));
+
+  if (imageFiles.length > 0) {
+    const imageInput = document.createElement("input");
+    imageInput.type = "file";
+    imageInput.accept = "image/*";
+    imageInput.multiple = true;
+    imageInput.style.display = "none";
+
+    const imageDt = new DataTransfer();
+    imageFiles.forEach((file) => imageDt.items.add(file));
+    imageInput.files = imageDt.files;
+
+    handleImageSelect({ target: imageInput } as unknown as Event, {
+      selectedMedias: selectedImages,
+      lastMediaSelectionTime: lastImageSelectionTime,
+      lastMediaSendTime: lastImageSendTime,
+      activeContact: activeContact,
+      showMediaPreview: showImagePreview,
+      previewMedias: previewImages,
+      currentPreviewIndex: currentPreviewIndex,
+    });
+
+    if (imageInput.parentNode) imageInput.remove();
+  }
+
+  if (videoFiles.length > 0) {
+    const videoInput = document.createElement("input");
+    videoInput.type = "file";
+    videoInput.accept = "video/*";
+    videoInput.multiple = true;
+    videoInput.style.display = "none";
+
+    const videoDt = new DataTransfer();
+    videoFiles.forEach((file) => videoDt.items.add(file));
+    videoInput.files = videoDt.files;
+
+    handleVideoSelect({ target: videoInput } as unknown as Event, {
+      selectedMedias: selectedVideos,
+      lastMediaSelectionTime: lastVideoSelectionTime,
+      activeContact: activeContact,
+      showMediaPreview: showVideoPreview,
+      previewMedias: previewVideos,
+      currentPreviewIndex: currentVideoPreviewIndex,
+      lastMediaSendTime: lastVideoSendTime,
+    });
+
+    if (videoInput.parentNode) videoInput.remove();
+  }
+};
+
+const selectMedia = (files?: File[]) => {
+  if (files?.length) {
+    processMediaFiles(files);
+    return;
+  }
+
   const input = document.createElement("input");
   input.type = "file";
-  input.accept = "image/*,video/*"; // 支持图片和视频格式
+  input.accept = "image/*,video/*";
   input.multiple = true;
   input.style.display = "none";
 
   input.onchange = (event: Event) => {
     const target = event.target as HTMLInputElement;
-    const files = target.files;
-
-    if (!files || files.length === 0) {
-      // 确保元素存在再移除
-      if (input.parentNode) {
-        input.remove();
-      }
-      return;
+    if (target.files?.length) {
+      processMediaFiles(Array.from(target.files));
     }
-
-    // 分别处理图片和视频文件
-    const imageFiles = Array.from(files).filter((file) => file.type.startsWith("image/"));
-    const videoFiles = Array.from(files).filter((file) => file.type.startsWith("video/"));
-
-    // 如果有图片文件，处理图片
-    if (imageFiles.length > 0) {
-      // 创建临时input用于处理图片文件
-      const imageInput = document.createElement("input");
-      imageInput.type = "file";
-      imageInput.accept = "image/*";
-      imageInput.multiple = true;
-      imageInput.style.display = "none";
-
-      // 使用DataTransfer API来设置文件
-      const imageDt = new DataTransfer();
-      imageFiles.forEach((file) => imageDt.items.add(file));
-      imageInput.files = imageDt.files;
-
-      // 手动触发图片处理逻辑
-      handleImageSelect({ target: imageInput } as unknown as Event, {
-        selectedMedias: selectedImages,
-        lastMediaSelectionTime: lastImageSelectionTime,
-        lastMediaSendTime: lastImageSendTime,
-        activeContact: activeContact,
-        showMediaPreview: showImagePreview,
-        previewMedias: previewImages,
-        currentPreviewIndex: currentPreviewIndex,
-      });
-
-      // 清理临时元素
-      if (imageInput.parentNode) {
-        imageInput.remove();
-      }
-    }
-
-    // 如果有视频文件，处理视频
-    if (videoFiles.length > 0) {
-      // 创建临时input用于处理视频文件
-      const videoInput = document.createElement("input");
-      videoInput.type = "file";
-      videoInput.accept = "video/*";
-      videoInput.multiple = true;
-      videoInput.style.display = "none";
-
-      // 使用DataTransfer API来设置文件
-      const videoDt = new DataTransfer();
-      videoFiles.forEach((file) => videoDt.items.add(file));
-      videoInput.files = videoDt.files;
-
-      // 手动触发视频处理逻辑
-      handleVideoSelect({ target: videoInput } as unknown as Event, {
-        selectedMedias: selectedVideos,
-        lastMediaSelectionTime: lastVideoSelectionTime,
-        activeContact: activeContact,
-        showMediaPreview: showVideoPreview,
-        previewMedias: previewVideos,
-        currentPreviewIndex: currentVideoPreviewIndex,
-        lastMediaSendTime: lastVideoSendTime,
-      });
-
-      // 清理临时元素
-      if (videoInput.parentNode) {
-        videoInput.remove();
-      }
-    }
-
-    // 确保元素存在再移除
-    if (input.parentNode) {
-      input.remove();
-    }
+    if (input.parentNode) input.remove();
   };
 
   document.body.appendChild(input);
@@ -2618,6 +2630,44 @@ const closeContextMenu = () => {
   contextMenuVisible.value = false;
   selectedMessage.value = null;
   selectedBubbleElement.value = null; // 清空气泡元素引用
+};
+
+// 聊天区空白右键：只处理非消息气泡区域（消息右键已在 MessageDisplay 内 stopPropagation）
+const handleChatAreaContextMenu = (event: MouseEvent) => {
+  // 右侧常驻面板、输入框等非消息区不弹清屏菜单
+  const target = event.target as Element;
+  if (target.closest(".group-side-panel") || target.closest(".message-input-area")) {
+    return;
+  }
+  closeContextMenu();
+  chatMenuPosition.value = { x: event.clientX, y: event.clientY };
+  chatMenuVisible.value = true;
+};
+
+// 清屏：复用删除聊天记录链路（确认 + 后端删除 + emit clearChat）
+const handleChatClearScreen = async () => {
+  chatMenuVisible.value = false;
+  if (!activeContact.value) return;
+  const options: ChatAreaManagerOptions = {
+    contacts: props.contacts as any,
+    activeContactId: activeContact.value.id,
+    currentUserId: props.currentUserId,
+    newMessage: { value: "" },
+    isTop: { value: false },
+    isMuted: { value: false },
+    showContactDrawer: { value: false },
+    isEditingRule: { value: false },
+    tempGroupRule: { value: "" },
+    defaultGroupRule: { value: "" },
+    showAllMembers: { value: false },
+    tempRemark: { value: "" },
+    remarkEditableRef: { value: null },
+    activeContact: shallowRef(activeContact.value) as any,
+    emit: ((e: string, ...args: any[]) => {
+      if (e === "clearChat") handleClearChatLocal(args[0] as string | number);
+    }) as any,
+  };
+  await handleMoreActionCommand("clearHistory", options);
 };
 
 // 处理右键菜单显示

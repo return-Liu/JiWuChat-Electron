@@ -12,7 +12,7 @@ import {
 } from "../untils/callMessageUtils";
 import type { Contact } from "../types/chatTypes";
 import { AudioProcessingService } from '../untils/audioProcessingService';
-import { RTC_CONFIG } from '../constants/call.config';
+import { CALL_CONFIG, RTC_CONFIG } from '../constants/call.config';
 
 // 默认设备状态：麦克风、摄像头、扬声器都开启
 const DEFAULT_DEVICE_STATE: Record<string, boolean> = {
@@ -156,7 +156,7 @@ export const useCallStore = defineStore("call", () => {
   let callManager: WebRTCCallManager | null = null;
   let timer: number | null = null;
   let callTimeoutTimer: number | null = null;
-  const CALL_TIMEOUT_MS = 60000;
+  const CALL_TIMEOUT_MS = CALL_CONFIG.TIMEOUT.CALL;
 
   let callRecordInserted = false;
 
@@ -429,8 +429,6 @@ export const useCallStore = defineStore("call", () => {
           const videoTrack = videoStream.getVideoTracks()[0];
 
           if (videoTrack) {
-            localStream.value?.addTrack(videoTrack);
-
             if (callManager) {
               callManager.replaceVideoTrack(videoTrack);
             }
@@ -989,6 +987,11 @@ export const useCallStore = defineStore("call", () => {
       const offerSdp = await callManager.createOffer();
 
       const signaling = getSignalingService();
+      if (!signaling.isConnected) {
+        const signalingUserId = userStore.user?.id ? String(userStore.user.id) : caller;
+        await signaling.connect(signalingUserId).catch(() => {});
+      }
+
       if (signaling.isConnected) {
         signaling.sendRaw("call_invite", {
           callerId: caller,
@@ -998,6 +1001,11 @@ export const useCallStore = defineStore("call", () => {
           callerAvatar: callerAvatarUrl,
           offer: offerSdp,
         });
+      } else {
+        message.warning("信令服务未连接，无法发起通话", 3);
+        callManager.endCall();
+        performFullCleanup();
+        return;
       }
 
       cleanupCallTimeout();
@@ -1061,7 +1069,7 @@ export const useCallStore = defineStore("call", () => {
         stream
       );
 
-      callManager.receiveCall(sdp);
+      await callManager.receiveCall(sdp);
 
       // 不在此处强制设置 CONNECTED，等待 WebRTC 连接真正建立后由
       // createCallManager 的 onStatusChange 回调触发 handleCallConnected，
@@ -1070,32 +1078,7 @@ export const useCallStore = defineStore("call", () => {
     } catch (error: any) {
       message.error(error.message || "接收通话失败，请稍后重试");
       performFullCleanup();
-    }
-  };
-
-  const answerCall = () => {
-    cleanupCallTimeout();
-
-    if (callManager) {
-      isCalling.value = false;
-      isInCall.value = true;
-      webRtcStatus.value = CallStatus.CONNECTED;
-      startCallTimer();
-      startLatencyMonitoring();
-
-      const signaling = getSignalingService();
-      if (signaling.isConnected && callerId.value) {
-        signaling.send({
-          type: "call_answered" as any,
-          from: receiverId.value || localStorage.getItem("userId") || "",
-          to: callerId.value,
-          data: {
-            status: "answered",
-            timestamp: Date.now()
-          }
-        });
-        console.log("已发送接听确认信令到:", callerId.value);
-      }
+      throw error;
     }
   };
 
@@ -1579,7 +1562,6 @@ export const useCallStore = defineStore("call", () => {
     // 通话方法
     startCall,
     receiveCall,
-    answerCall,
     declineCall,
     endCall,
     toggleMicrophone,

@@ -28,19 +28,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return ipcRenderer.invoke("open-auxiliary-window", pageName);
   },
 
-  // ===== 统一窗口管理器 API（windowManager.js）=====
-  openWindow: (options) => ipcRenderer.invoke("app-open-window", options),
-  focusWindow: (id) => ipcRenderer.invoke("app-focus-window", id),
-  closeWindowById: (id) => ipcRenderer.invoke("app-close-window", id),
-  hideWindowById: (id) => ipcRenderer.invoke("app-hide-window", id),
-  restoreWindowById: (id) => ipcRenderer.invoke("app-restore-window", id),
-  getWindowByRoute: (route, type) => ipcRenderer.invoke("app-get-window-by-route", route, type),
-  setWindowSession: (id, session) => ipcRenderer.invoke("app-set-window-session", id, session),
-  getWindowSession: (id) => ipcRenderer.invoke("app-get-window-session", id),
-  getAllWindows: () => ipcRenderer.invoke("app-get-all-windows"),
-
   // 判断当前窗口是否为辅助窗口
   isAuxiliaryWindow: () => ipcRenderer.invoke("is-auxiliary-window"),
+
+  // 辅助窗口跳回主窗口路由
+  navigateMainWindow: (pageName) => ipcRenderer.invoke("navigate-main-window", pageName),
 
   // ===== UI 设置跨窗口同步（字体大小/字体族）=====
   // 广播字体设置到其它窗口（设置窗口修改后调用）

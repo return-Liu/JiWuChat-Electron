@@ -1,102 +1,47 @@
 <template>
   <div
-    :class="['login-container', { 'electron-mode': isElectronEnv }]"
+    :class="['login-container', { 'electron-mode': isElectronEnv, 'quick-mode': isQuickLogin }]"
     @keyup.enter="handleEnterSubmit"
   >
-    <div v-if="isElectronEnv" class="electron-login">
-      <div class="electron-brand">
-        <img src="../public/jiwuchat-elctron.png" alt="" class="electron-logo" />
-        <h1 class="electron-title">极物聊天</h1>
-        <p class="electron-subtitle">聊你所想，聊天随心</p>
-      </div>
-
-      <div class="electron-field">
-        <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-4 0-7 2-7 4.5V20h14v-1.5C19 16 16 14 12 14Z"
-            fill="currentColor"
-          />
-        </svg>
-        <input
-          v-model="loginForm.username"
-          type="text"
-          class="electron-input"
-          placeholder="请输入你的用户名或邮箱"
-          autocomplete="username"
-        />
-      </div>
-
-      <div class="electron-field">
-        <svg class="electron-field-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-          <path
-            d="M7 10V8a5 5 0 0 1 10 0v2h1a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h1Zm2 0h6V8a3 3 0 0 0-6 0v2Z"
-            fill="currentColor"
-          />
-        </svg>
-        <input
-          v-model="loginForm.password"
-          :type="showPassword ? 'text' : 'password'"
-          class="electron-input"
-          placeholder="请输入你的密码"
-          autocomplete="current-password"
-        />
-        <span
-          class="electron-field-eye"
-          :class="{ active: showPassword }"
-          @click="showPassword = !showPassword"
-        >
-          <svg v-if="!showPassword" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M12 5c-5 0-9 4.5-10 7 1 2.5 5 7 10 7s9-4.5 10-7c-1-2.5-5-7-10-7Zm0 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-2a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
-              fill="currentColor"
-            />
-          </svg>
-          <svg v-else viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path
-              d="M3 3l18 18-1.4 1.4-3.2-3.2A10.6 10.6 0 0 1 12 20c-5 0-9-4.5-10-7 .6-1.5 2.2-3.6 4.6-5L2 4.4 3 3Zm6.3 9.3 3.4 3.4a4 4 0 0 1-3.4-3.4ZM12 6c5 0 9 4.5 10 7-.5 1.3-1.7 3-3.5 4.3l-2-2A4 4 0 0 0 10 8.6L8.2 7.3A10.7 10.7 0 0 1 12 6Z"
-              fill="currentColor"
-            />
-          </svg>
-        </span>
-      </div>
-
-      <!-- 自动登录 / 记住密码 -->
-      <div class="electron-options">
-        <label class="electron-checkbox">
-          <input v-model="rememberPassword" type="checkbox" />
-          <span>记住密码</span>
-        </label>
-        <label class="electron-checkbox">
-          <input v-model="autoLogin" type="checkbox" />
-          <span>自动登录</span>
-        </label>
-      </div>
-
-      <button class="electron-login-btn" :disabled="loading" @click="handleLogin">
-        <span v-if="!loading">登录</span>
-        <span v-else>登录中...</span>
-      </button>
-
-      <div class="electron-links">
-        <span class="electron-link" @click="router.push('/register')">注册账号</span>
-      </div>
-    </div>
-
-    <div v-else class="login-card">
-      <div class="login-wrapper">
-        <div v-if="isLoggedIn && userAvatar" class="login-header">
+    <div class="login-card">
+      <div class="login-wrapper" :class="{ 'account-mode': isQuickLogin }">
+        <div v-if="userAvatar" class="login-header account-header">
           <div class="user-avatar-container">
             <img :src="userAvatar" alt="用户头像" class="user-avatar" />
+          </div>
+          <h2 v-if="userNickname && isQuickLogin" class="account-nickname">{{ userNickname }}</h2>
+          <div v-if="isQuickLogin" class="quick-login-actions">
+            <label class="custom-checkbox auto-login-row">
+              <input v-model="autoLogin" type="checkbox" class="native-checkbox" />
+              <span class="checkbox-box"><CheckOutlined v-if="autoLogin" /></span>
+              <span>自动登录</span>
+            </label>
+            <a-button
+              type="primary"
+              @click="handleQuickLogin"
+              class="login-submit-btn quick-login-btn"
+              :loading="loading"
+              size="default"
+              block
+            >
+              登录
+            </a-button>
           </div>
         </div>
 
         <div v-else class="login-header">
+          <img
+            v-if="isElectronEnv"
+            src="../public/jiwuchat-elctron.png"
+            alt="极物聊天"
+            class="login-brand-logo"
+          />
           <h2>极物聊天</h2>
           <p>聊你所想，聊天随心</p>
         </div>
 
         <div class="login-form">
-          <div class="form-item">
+          <div v-if="!isQuickLogin" class="form-item">
             <a-input
               v-model:value="loginForm.username"
               placeholder="请输入用户名或邮箱"
@@ -105,7 +50,7 @@
             />
           </div>
 
-          <div class="form-item">
+          <div v-if="!isQuickLogin" class="form-item">
             <a-input-password
               v-model:value="loginForm.password"
               placeholder="请输入密码"
@@ -114,12 +59,26 @@
             />
           </div>
 
-          <div class="form-item login-btn-item">
+          <div v-if="!isQuickLogin" class="form-options">
+            <label class="custom-checkbox">
+              <input v-model="autoLogin" type="checkbox" class="native-checkbox" />
+              <span class="checkbox-box"><CheckOutlined v-if="autoLogin" /></span>
+              <span>自动登录</span>
+            </label>
+            <label class="custom-checkbox">
+              <input v-model="rememberPassword" type="checkbox" class="native-checkbox" />
+              <span class="checkbox-box"><CheckOutlined v-if="rememberPassword" /></span>
+              <span>记住密码</span>
+            </label>
+          </div>
+
+          <div v-if="!isQuickLogin" class="form-item login-btn-item">
             <a-button
               type="primary"
               @click="handleLogin"
               class="login-submit-btn"
               :loading="loading"
+              :disabled="!agreementChecked"
               size="large"
               block
             >
@@ -127,17 +86,19 @@
             </a-button>
           </div>
 
-          <div class="links-container">
-            <span class="register-link">
-              还没有账号？
-              <a-button type="link" class="go-register-btn" @click="$router.push('/register')">
-                立即注册
-              </a-button>
+          <label v-if="!isQuickLogin" class="custom-checkbox agreement-row">
+            <input v-model="agreementChecked" type="checkbox" class="native-checkbox" />
+            <span class="checkbox-box"><CheckOutlined v-if="agreementChecked" /></span>
+            <span>
+              已阅读并同意<a class="agreement-link" @click="openAgreement('service')">服务协议</a>和<a
+                class="agreement-link"
+                @click="openAgreement('privacy')"
+              >极物聊天隐私保护指引</a>
             </span>
-          </div>
+          </label>
         </div>
 
-        <div class="social-login-container">
+        <div class="social-login-container" :class="{ 'social-first': userAvatar }">
           <div class="social-login-title">第三方登录</div>
           <div class="social-login-buttons">
             <div class="social-login-item">
@@ -174,6 +135,18 @@
             </div>
           </div>
         </div>
+
+        <div class="links-container">
+          <template v-if="userAvatar">
+            <a-button type="link" class="go-register-btn" @click="showPasswordLogin = isQuickLogin">
+              {{ isQuickLogin ? "账密登录" : "快捷登录" }}
+            </a-button>
+            <span class="link-divider"></span>
+          </template>
+          <a-button type="link" class="go-register-btn" @click="$router.push('/register')">
+            注册账号
+          </a-button>
+        </div>
       </div>
     </div>
 
@@ -183,11 +156,14 @@
       @verified="handleLoginAfterVerification"
       @error="handleCaptchaError"
     />
+
+    <AgreementModal v-model:open="agreementModalOpen" :type="agreementType" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted, onBeforeUnmount } from "vue";
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from "vue";
+import { CheckOutlined } from "@ant-design/icons-vue";
 import { useRouter } from "vue-router";
 import { message } from "ant-design-vue";
 import request from "../untils/request";
@@ -195,6 +171,7 @@ import { useUserStore } from "../stores/user";
 import { websocketService } from "../untils/websocket";
 import { isElectron, resizeWindow } from "../untils/electronHelper";
 import GeetestVerification from "../components/GeetestVerification.vue";
+import AgreementModal from "../components/AgreementModal.vue";
 
 // 登录页固定浅色外观：即使处于夜间模式也不套用夜间样式
 useHead({ htmlAttrs: { class: "auth-light" } });
@@ -205,12 +182,27 @@ const geetestCaptchaRef = ref<InstanceType<typeof GeetestVerification> | null>(n
 
 const isLoggedIn = ref(false);
 const userAvatar = ref<string>("");
+const userNickname = ref<string>("");
 
 const loadCachedAvatar = () => {
   try {
     const cached = localStorage.getItem("user-avatar");
     if (cached) {
       userAvatar.value = cached;
+    }
+    const nickname = localStorage.getItem("user-nickname");
+    if (nickname) {
+      userNickname.value = nickname;
+    } else {
+      const saved = localStorage.getItem("login-remember");
+      if (saved) {
+        try {
+          const info = JSON.parse(saved);
+          userNickname.value = info.nickname || info.username || "";
+        } catch {
+          // 忽略损坏的缓存
+        }
+      }
     }
   } catch (e) {
     // localStorage 不可用时忽略
@@ -233,9 +225,43 @@ const showPassword = ref(false);
 // 记住密码 / 自动登录
 const rememberPassword = ref(false);
 const autoLogin = ref(false);
+const agreementChecked = ref(false);
+const agreementModalOpen = ref(false);
+const agreementType = ref<"service" | "privacy">("service");
+const showPasswordLogin = ref(false);
+const isQuickLogin = computed(() => !!userAvatar.value && !showPasswordLogin.value);
+
+const openAgreement = (type: "service" | "privacy") => {
+  agreementType.value = type;
+  agreementModalOpen.value = true;
+};
 
 const handleEnterSubmit = () => {
-  handleLogin();
+  if (isQuickLogin.value) {
+    handleQuickLogin();
+  } else {
+    handleLogin();
+  }
+};
+
+const handleQuickLogin = () => {
+  try {
+    const saved = localStorage.getItem("login-remember");
+    if (saved) {
+      const info = JSON.parse(saved);
+      loginForm.username = info.username || loginForm.username;
+      loginForm.password = info.password || loginForm.password;
+      rememberPassword.value = true;
+    }
+  } catch {
+    // 忽略损坏的缓存
+  }
+
+  if (!loginForm.username || !loginForm.password) {
+    message.warning("请先使用账号密码登录一次");
+    return;
+  }
+  handleLogin(false);
 };
 
 const getBaseURL = () => {
@@ -302,7 +328,7 @@ const handleWeiboLogin = async () => {
   message.info("微博登录暂未开放");
 };
 
-const validateForm = (): boolean => {
+const validateForm = (requireAgreement = true): boolean => {
   if (!loginForm.username && !loginForm.password) {
     message.error("请输入用户名或者邮箱和密码");
     return false;
@@ -319,11 +345,15 @@ const validateForm = (): boolean => {
     message.error("密码至少6位");
     return false;
   }
+  if (requireAgreement && !agreementChecked.value) {
+    message.warning("请先阅读并同意服务协议和极物聊天隐私保护指引");
+    return false;
+  }
   return true;
 };
 
-const handleLogin = async () => {
-  if (!validateForm()) return;
+const handleLogin = async (requireAgreement = true) => {
+  if (!validateForm(requireAgreement)) return;
   if (loading.value) return;
 
   loading.value = true;
@@ -402,6 +432,13 @@ const doLogin = async (geetestData?: any) => {
         localStorage.setItem("user-avatar", response.data.user.avatar);
       } catch (e) {
         console.warn("无法缓存用户头像到 localStorage:", e);
+      }
+    }
+    if (response.data.user?.nickname) {
+      try {
+        localStorage.setItem("user-nickname", response.data.user.nickname);
+      } catch (e) {
+        console.warn("无法缓存用户昵称到 localStorage:", e);
       }
     }
     websocketService.connect().catch((wsError) => {
@@ -489,7 +526,7 @@ onBeforeUnmount(() => {
   --ink-900: #000000; // 标题黑
   --ink-700: #1a1a1a; // 正文黑
   --ink-500: #333333; // 次要黑
-  --ink-300: #999999; // 占位符灰
+  --ink-300: #7a86a8; // 占位符蓝灰
 
   width: 100%;
   max-width: 360px;
@@ -717,14 +754,77 @@ onBeforeUnmount(() => {
   overflow: hidden;
 
   &.electron-mode {
+    .login-card {
+      width: 100%;
+      max-width: 360px;
+      padding: 18px 20px 14px;
+      margin: 0 auto;
+      border: none;
+      box-shadow: none;
+      background: transparent;
+    }
+
+    .login-header {
+      margin-bottom: 14px;
+    }
+
+    .login-header:not(.account-header) {
+      margin-bottom: 12px;
+
+      .login-brand-logo {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 6px;
+      }
+
+      h2 {
+        font-size: 20px;
+        margin-bottom: 4px;
+      }
+
+      p {
+        font-size: 12px;
+      }
+    }
+
+    .login-form {
+      .form-item {
+        margin-bottom: 10px;
+      }
+
+      :deep(.ant-input) {
+        height: 36px;
+      }
+
+      :deep(.ant-input-affix-wrapper) {
+        height: 36px;
+      }
+    }
+
+    .login-submit-btn {
+      height: 38px;
+    }
+
+    .social-login-container {
+      margin-top: 6px;
+      padding-top: 6px;
+    }
+
+    .social-login-title {
+      margin-bottom: 10px;
+    }
+
     flex: 1;
     min-height: 0;
     height: auto;
     padding: 0;
-    background: #ffffff;
-    align-items: stretch;
+    background: transparent;
+    align-items: center;
     justify-content: flex-start;
-    overflow: hidden;
+  }
+
+  &.electron-mode.quick-mode {
+    justify-content: center;
   }
 }
 
@@ -753,11 +853,62 @@ onBeforeUnmount(() => {
 
 .login-wrapper {
   width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.account-header {
+  margin-bottom: 14px;
+
+  .account-nickname {
+    font-size: 18px;
+  }
+
+  .user-avatar {
+    width: 64px;
+    height: 64px;
+  }
+
+  .quick-login-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    margin-top: 12px;
+
+    .auto-login-row {
+      display: inline-flex;
+      margin: 0;
+      font-size: 13px;
+      color: #4a5578;
+    }
+
+    .quick-login-btn {
+      width: 100%;
+      max-width: 240px;
+      height: 42px;
+      margin: 0;
+    }
+  }
 }
 
 .login-header {
   text-align: center;
   margin-bottom: 28px;
+
+  .login-brand-logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    margin-bottom: 10px;
+  }
+
+  .user-avatar {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
 
   h2 {
     font-size: 24px;
@@ -779,13 +930,21 @@ onBeforeUnmount(() => {
 
   p {
     font-size: 14px;
-    color: #8c8c8c;
+    color: #4a5578;
     margin: 0;
     letter-spacing: 0.5px;
   }
 }
 
 .login-form {
+  .account-password-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #4a5578;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+
   .form-item {
     margin-bottom: 16px;
   }
@@ -810,6 +969,7 @@ onBeforeUnmount(() => {
 
     &::placeholder {
       text-align: center;
+      color: #7a86a8;
     }
   }
 
@@ -875,14 +1035,95 @@ onBeforeUnmount(() => {
     background: #1677ff;
     box-shadow: none;
   }
+
+  &.ant-btn-disabled,
+  &[disabled] {
+    background: #8fc4ff !important;
+    color: #ffffff !important;
+    border-color: #8fc4ff !important;
+    box-shadow: none !important;
+    cursor: not-allowed;
+  }
 }
 
 .links-container {
   display: flex;
   justify-content: center;
+  align-items: center;
+  gap: 4px;
   margin-top: 10px;
   font-size: 14px;
-  color: #8c8c8c;
+  color: #4a5578;
+}
+
+.link-divider {
+  width: 1px;
+  height: 12px;
+  background: rgba(74, 85, 120, 0.28);
+  margin: 0 2px;
+}
+
+.custom-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4a5578;
+  cursor: pointer;
+
+  .native-checkbox {
+    position: absolute;
+    width: 0;
+    height: 0;
+    opacity: 0;
+  }
+
+  .checkbox-box {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid #d9d9d9;
+    background: #ffffff;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 10px;
+    transition: background 0.2s ease;
+  }
+
+  .native-checkbox:checked + .checkbox-box {
+    background: #1677ff;
+  }
+}
+
+.agreement-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 10px 0 0;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.agreement-link {
+  color: #1677ff;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: -4px 0 14px;
 }
 
 .go-register-btn {
@@ -900,13 +1141,13 @@ onBeforeUnmount(() => {
 .social-login-container {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid #f0f2f5;
+  border-top: 1px solid rgba(74, 85, 120, 0.24);
   text-align: center;
 }
 
 .social-login-title {
   font-size: 13px;
-  color: #b0b0b0;
+  color: #4a5578;
   margin-bottom: 16px;
   letter-spacing: 1px;
 }
@@ -915,7 +1156,7 @@ onBeforeUnmount(() => {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 25px;
+  gap: 18px;
 }
 
 .social-login-item {

@@ -163,7 +163,7 @@ const contributeSteps = [
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
-.dark .step-number {
+.home-dark .step-number {
   background: #8b5cf6;
 }
 
@@ -207,7 +207,7 @@ const contributeSteps = [
   border-color: #5d33f6;
 }
 
-.dark .structure-card:hover {
+.home-dark .structure-card:hover {
   border-color: #8b5cf6;
 }
 
@@ -231,7 +231,7 @@ const contributeSteps = [
   color: #5d33f6;
 }
 
-.dark .structure-icon {
+.home-dark .structure-icon {
   color: #8b5cf6;
 }
 

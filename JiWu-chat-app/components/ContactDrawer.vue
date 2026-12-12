@@ -26,7 +26,7 @@
 
             <!-- 群标签区域 -->
             <div v-if="showMyTagsSection" class="tags-wrapper" @click.stop="showTagModalMethod">
-              <a-tag v-for="(tag, index) in groupTags" :key="index" color="blue" class="tag-item">
+              <a-tag v-for="(tag, index) in groupTags" :key="index" color="default" class="tag-item">
                 {{ tag }}
               </a-tag>
               <a-tag v-if="groupTags.length === 0" color="default" class="tag-add">
@@ -58,7 +58,7 @@
 
               <div v-else class="announcement-edit">
                 <a-textarea
-                  v-model="tempGroupRule"
+                  v-model:value="tempGroupRule"
                   :rows="3"
                   placeholder="请输入群公告内容（最多200字）"
                   :maxlength="200"
@@ -210,7 +210,7 @@
               <!-- 群号 -->
               <div v-if="contact.isGroup" class="detail-item">
                 <span class="detail-label">群号</span>
-                <div class="detail-value-wrapper">
+                <div class="detail-value-wrapper group-number-wrapper">
                   <span class="detail-value">{{ contact.groupNumber || "无" }}</span>
                   <i
                     v-if="contact.groupNumber"
@@ -651,7 +651,7 @@ const groupTags = computed(() => {
   return props.contact.tags || [];
 });
 
-const groupRule = computed(() => props.contact.groupRule || tempGroupRule.value);
+const groupRule = computed(() => tempGroupRule.value || props.contact.groupRule || "");
 
 // 获取当前备注值（根据是否为群聊读取不同字段）
 const getRemarkValue = () => {
@@ -697,7 +697,8 @@ const handleShareGroup = () => {
 };
 
 const handleEditRule = () => {
-  tempGroupRule.value = props.contact.groupRule || "";
+  // 用当前展示的公告初始化，避免 props.contact.groupRule 未同步时编辑框为空
+  tempGroupRule.value = groupRule.value || "";
   isEditingRule.value = true;
 };
 
@@ -1121,7 +1122,8 @@ const initDrawerData = async () => {
   localIsMuted.value = props.contact.isMuted || false;
 
   if (props.contact.isGroup) {
-    tempGroupRule.value = props.contact.groupRule || "";
+    // props 尚未同步群详情时，保留现有值，避免把已显示的公告清空
+    if (props.contact.groupRule) tempGroupRule.value = props.contact.groupRule;
     myGroupNickname.value = props.contact.myGroupNickname || "";
 
     // 群成员缺失时按需补拉（列表缓存剥离了 groupMembers）
@@ -1153,6 +1155,14 @@ watch(showAllMembers, async (newValue, oldValue) => {
 });
 
 // 打开抽屉 / 切换联系人时初始化数据：同一联系人只初始化一次，避免重复请求
+// 群详情异步回填 groupRule 后同步到编辑临时值（父组件可能晚于抽屉初始化才有值）
+watch(
+  () => props.contact?.groupRule,
+  (val) => {
+    if (val && !isEditingRule.value) tempGroupRule.value = val;
+  },
+);
+
 watch(
   [() => props.visible, () => props.contact?.id],
   async ([newVisible], [oldVisible]) => {
@@ -1177,6 +1187,9 @@ watch(
     showAllMembers.value = false;
     loadedMembersCount.value = 0;
     selectedMember.value = null;
+    // 切换联系人时清空上一个群残留的公告临时值
+    tempGroupRule.value = "";
+    isEditingRule.value = false;
 
     await initDrawerData();
 
@@ -1389,17 +1402,24 @@ const toggleBlockStatus = async () => {
           border-radius: 16px;
           padding: 4px 12px;
           font-size: 12px;
+          margin: 0;
+        }
+
+        .tag-item {
+          color: var(--text-primary);
+          background: var(--bg-tertiary);
+          border: 1px solid var(--border-color);
         }
 
         .tag-add {
           background: var(--bg-tertiary);
           border: 1px dashed var(--border-color);
-          color: var(--text-secondary);
+          color: var(--text-primary);
 
           &:hover {
-            background: var(--color-primary);
-            border-color: var(--color-primary);
-            color: #ffffff;
+            background: var(--bg-hover);
+            border-color: var(--text-secondary);
+            color: var(--text-primary);
           }
         }
       }
@@ -1557,7 +1577,7 @@ const toggleBlockStatus = async () => {
 
             .member-name {
               font-size: 12px;
-              color: var(--text-secondary);
+              color: var(--text-primary);
               width: 60px;
               overflow: hidden;
               text-overflow: ellipsis;
@@ -1672,14 +1692,37 @@ const toggleBlockStatus = async () => {
           word-break: break-word;
         }
 
+        .detail-value-wrapper {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+
+          .share-group-btn {
+            font-size: 16px;
+            line-height: 1;
+            flex-shrink: 0;
+          }
+        }
+
+        .group-number-wrapper {
+          flex: 1;
+          min-width: 0;
+          justify-content: flex-end;
+
+          .detail-value {
+            line-height: 1;
+            min-width: 0;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            word-break: normal;
+          }
+        }
+
         &.editable {
           cursor: pointer;
 
           .detail-value-wrapper {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-
             .editable-text {
               max-width: 180px;
               text-align: right;

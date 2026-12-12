@@ -20,6 +20,57 @@
   color: var(--dt-text);
 }
 
+/* 侧边栏：壁纸下强制文字/图标白色 + 投影，覆盖 store 注入的吸色深色 */
+.has-dynamic-bg .qq-sidebar,
+.has-dynamic-bg .qq-sidebar .sidebar-btn,
+.has-dynamic-bg .qq-sidebar .sidebar-btn.active {
+  color: #fff !important;
+}
+.has-dynamic-bg .qq-sidebar .sidebar-btn .iconfont,
+.has-dynamic-bg .qq-sidebar .iconfont {
+  color: #fff !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
+}
+.has-dynamic-bg .qq-sidebar .dropdown-item,
+.has-dynamic-bg .qq-sidebar .dropdown-item .item-icon {
+  color: var(--text-primary) !important;
+  filter: none;
+}
+
+/* 联系人列表：补齐第一行 meta-icon（之前只覆盖了底部行），图标与文字统一白色 */
+.has-dynamic-bg .content-container .meta-icon,
+.has-dynamic-bg .content-container .meta-icon .iconfont,
+.has-dynamic-bg .content-container .contact-tags .meta-icon,
+.has-dynamic-bg .content-container .contact-tags .meta-icon .iconfont {
+  color: #fff !important;
+  opacity: 0.95 !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.75));
+}
+
+/* 壁纸下右侧常驻面板：文字/图标统一白色 + 投影，分割线用壁纸强调色 */
+.has-dynamic-bg .group-side-panel .side-title,
+.has-dynamic-bg .group-side-panel .side-title span,
+.has-dynamic-bg .group-side-panel .side-announcement-text,
+.has-dynamic-bg .group-side-panel .side-member-name,
+.has-dynamic-bg .group-side-panel .side-count {
+  color: var(--dt-text, #fff) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+}
+.has-dynamic-bg .group-side-panel .side-title .iconfont,
+.has-dynamic-bg .group-side-panel .side-announcement-more {
+  color: var(--dt-text, #fff) !important;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7));
+}
+.has-dynamic-bg .group-side-panel .side-section + .side-section {
+  border-top-color: var(--dt-border-color, rgba(255, 255, 255, 0.35)) !important;
+}
+.has-dynamic-bg .group-side-panel {
+  border-left-color: var(--dt-border-color, rgba(255, 255, 255, 0.35)) !important;
+}
+.has-dynamic-bg .group-side-panel .side-member-list:hover::-webkit-scrollbar-thumb {
+  background: var(--dt-border-color, rgba(255, 255, 255, 0.4)) !important;
+}
+
 /* 动态主题下补强各面板之间的分隔：壁纸很花，普通主题的浅色边框会完全看不见 */
 .has-dynamic-bg .message-input-area,
 .has-dynamic-bg .chat-header,

@@ -86,8 +86,8 @@ import { useUserStore } from "../stores/user";
 import { useCallStore } from "../stores/call";
 import { isElectron } from "../untils/electronHelper";
 import { getSignalingService, addGlobalSignalingListener } from "../untils/signalingService";
-import { CallStatus } from "../untils/webrtcCallManager";
 import { message } from "ant-design-vue";
+import { CALL_CONFIG } from "../constants/call.config";
 
 const isDesktop = computed(() => isElectron());
 
@@ -180,9 +180,11 @@ const clearNotificationTimers = (notification: CallNotification) => {
   }
 };
 
+const CALL_RING_SECONDS = CALL_CONFIG.TIMEOUT.ANSWER / 1000;
+
 const startCountdown = (notification: CallNotification) => {
-  const TOTAL_TIMEOUT = 30;
-  const WARNING_AT = 20;
+  const TOTAL_TIMEOUT = CALL_RING_SECONDS;
+  const WARNING_AT = TOTAL_TIMEOUT - 10;
 
   notification.countdown = TOTAL_TIMEOUT;
 
@@ -204,6 +206,19 @@ const startCountdown = (notification: CallNotification) => {
   }, TOTAL_TIMEOUT * 1000);
 };
 
+const isCallBusy = () =>
+  activeNotifications.value.length > 0 || callStore.isCalling || callStore.isInCall;
+
+const rejectBusyCall = (callerId: string) => {
+  const selfId = String(userStore.user?.id || localStorage.getItem("userId") || "");
+  signalingService?.send({
+    type: "end_call",
+    from: selfId,
+    to: String(callerId),
+    data: { reason: "busy", timestamp: Date.now() },
+  });
+};
+
 const handleCallInvite = (data: any) => {
   const currentUserId = userStore.user?.id || localStorage.getItem("userId");
   if (!currentUserId) return;
@@ -223,7 +238,9 @@ const handleCallInvite = (data: any) => {
 
   const sdp = data.sdp || data.offer || data.data?.signal || null;
 
-  if (String(callerId) === String(currentUserId)) return;
+  const normalizedCallerId = String(callerId).replace(/^user_/, "");
+  const normalizedCurrentUserId = String(currentUserId).replace(/^user_/, "");
+  if (normalizedCallerId === normalizedCurrentUserId) return;
 
   const existingNotification = activeNotifications.value.find((n) => n.callerId === callerId);
 
@@ -233,6 +250,11 @@ const handleCallInvite = (data: any) => {
     existingNotification.avatar = avatar;
     if (sdp) existingNotification.sdp = sdp;
     existingNotification.timestamp = Date.now();
+    return;
+  }
+
+  if (isCallBusy()) {
+    rejectBusyCall(String(callerId));
     return;
   }
 
@@ -265,30 +287,8 @@ const handleSignalingMessage = (msg: any) => {
         activeNotifications.value = activeNotifications.value.filter(
           (n) => n.id !== notification.id,
         );
-        stopCallSound();
-      } else {
-        clearAllNotifications();
       }
-
-      setTimeout(() => {
-        if (callStore.isCalling && !callStore.isInCall) {
-          callStore.isCalling = false;
-          callStore.isInCall = true;
-          callStore.webRtcStatus = CallStatus.CONNECTED;
-
-          if (callStore.callStartTime === null) {
-            callStore.callStartTime = Date.now();
-            if (callStore.timer) {
-              clearInterval(callStore.timer);
-            }
-            callStore.timer = window.setInterval(() => {
-              if (callStore.callStartTime) {
-                callStore.callDuration = Math.floor((Date.now() - callStore.callStartTime) / 1000);
-              }
-            }, 1000) as any;
-          }
-        }
-      }, 3000);
+      if (activeNotifications.value.length === 0) stopCallSound();
     }
     return;
   }
@@ -318,6 +318,8 @@ const handleSignalingMessage = (msg: any) => {
       const reason = msg.data?.reason || "";
       if (reason === "declined") {
         message.warning("对方拒绝了通话", 3);
+      } else if (reason === "busy") {
+        message.warning("对方正在通话中，请稍后再试", 3);
       } else {
         message.info("对方取消了通话", 3);
       }
@@ -330,7 +332,9 @@ const handleSignalingMessage = (msg: any) => {
     if (!callerId) return;
 
     const currentUserId = userStore.user?.id || localStorage.getItem("userId");
-    if (String(callerId) === String(currentUserId)) return;
+    const normalizedCallerId = String(callerId).replace(/^user_/, "");
+    const normalizedCurrentUserId = String(currentUserId).replace(/^user_/, "");
+    if (normalizedCallerId === normalizedCurrentUserId) return;
 
     const existingNotification = activeNotifications.value.find((n) => n.callerId === callerId);
 
@@ -360,6 +364,10 @@ const handleSignalingMessage = (msg: any) => {
           "https://cube.elemecdn.com/9/c2/f0ee8a3c7c9638a54940382568c9dpng.png";
       }
     } else {
+      if (isCallBusy()) {
+        rejectBusyCall(String(callerId));
+        return;
+      }
       const callerName = msg.callerName || msg.data?.callerName || msg.fromName || callerId;
       const avatar =
         msg.callerAvatar ||
@@ -415,6 +423,10 @@ const acceptCall = async (notification: CallNotification) => {
     activeNotifications.value = activeNotifications.value.filter((n) => n.id !== notification.id);
     stopCallSound();
 
+    if (isDesktop.value && typeof window !== "undefined") {
+      window.focus();
+    }
+
     if (navigator.vibrate) {
       navigator.vibrate(50);
     }
@@ -430,6 +442,7 @@ const acceptCall = async (notification: CallNotification) => {
     console.error("接听失败:", error);
     if (!activeNotifications.value.find((n) => n.id === notification.id)) {
       activeNotifications.value.push(notification);
+      startCountdown(notification);
       playCallSound();
     }
   }
@@ -477,63 +490,58 @@ const handleSocketCallInvite = (data: any) => {
   handleCallInvite(data);
 };
 
-let isSignalingInitialized = false;
-let initPromise: Promise<void> | null = null;
+let boundSocket: any = null;
 let boundSocketId: string | null = null;
+let bindRetryTimer: ReturnType<typeof setInterval> | null = null;
+let isConnecting = false;
 
 const bindCallInviteListener = () => {
   const socket = signalingService?.getSocket();
-  if (!socket) return;
-  if (boundSocketId === socket.id) return;
+  if (!socket?.connected) return;
 
+  if (boundSocket === socket && boundSocketId === socket.id) return;
+
+  if (boundSocket) {
+    boundSocket.off("call_invite", handleSocketCallInvite);
+  }
   socket.off("call_invite", handleSocketCallInvite);
   socket.on("call_invite", handleSocketCallInvite);
+  boundSocket = socket;
   boundSocketId = socket.id || null;
 };
 
 const ensureSignalingInitialized = async (): Promise<void> => {
-  if (isSignalingInitialized) {
+  signalingService = getSignalingService();
+
+  if (!removeGlobalListener) {
+    removeGlobalListener = addGlobalSignalingListener(handleGlobalMessage);
+  }
+
+  const socket = signalingService.getSocket();
+  if (socket?.connected) {
     bindCallInviteListener();
     return;
   }
-  if (initPromise) {
-    await initPromise;
+
+  const userId = userStore.user?.id ? String(userStore.user.id) : localStorage.getItem("userId");
+  if (!userId || isConnecting) return;
+
+  isConnecting = true;
+  try {
+    await signalingService.connect(userId);
     bindCallInviteListener();
-    return;
+  } catch {
+  } finally {
+    isConnecting = false;
   }
+};
 
-  initPromise = (async () => {
-    signalingService = getSignalingService();
-
-    if (!userStore.user?.id) {
-      const startTime = Date.now();
-      while (!userStore.user?.id && Date.now() - startTime < 3000) {
-        await new Promise((r) => setTimeout(r, 100));
-      }
-    }
-
-    const userId = userStore.user?.id ? String(userStore.user.id) : localStorage.getItem("userId");
-
-    if (!userId) return;
-
-    if (!removeGlobalListener) {
-      removeGlobalListener = addGlobalSignalingListener(handleGlobalMessage);
-    }
-
-    if (!signalingService.isConnected) {
-      try {
-        await signalingService.connect(userId);
-      } catch (err: any) {
-        return;
-      }
-    }
-
-    bindCallInviteListener();
-
-    isSignalingInitialized = true;
-  })();
-
-  await initPromise;
+const startSignalingWatcher = () => {
+  if (bindRetryTimer) return;
+  bindRetryTimer = setInterval(() => {
+    void ensureSignalingInitialized();
+  }, 1000);
+  void ensureSignalingInitialized();
 };
 
 const handleKeydown = (e: KeyboardEvent) => {
@@ -550,19 +558,22 @@ const handleKeydown = (e: KeyboardEvent) => {
   }
 };
 
-onMounted(async () => {
-  await ensureSignalingInitialized();
+onMounted(() => {
+  startSignalingWatcher();
   document.addEventListener("keydown", handleKeydown);
 });
 
 onUnmounted(() => {
-  const socket = signalingService?.getSocket();
-  if (socket) {
-    socket.off("call_invite", handleSocketCallInvite);
+  if (bindRetryTimer) {
+    clearInterval(bindRetryTimer);
+    bindRetryTimer = null;
   }
-  if (signalingService) {
-    signalingService.disconnect();
+  if (boundSocket) {
+    boundSocket.off("call_invite", handleSocketCallInvite);
+    boundSocket = null;
+    boundSocketId = null;
   }
+  // 信令服务为全局单例，不可随本组件卸载而断开（其它模块仍在使用）
   if (removeGlobalListener) {
     removeGlobalListener();
   }
@@ -627,9 +638,9 @@ defineExpose({
 .call-bar-name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: #fff;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -638,16 +649,18 @@ defineExpose({
 
 .caller-name {
   color: #fff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .call-action {
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 13px;
   font-weight: 400;
 }
 
 .call-type-label {
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -675,8 +688,12 @@ defineExpose({
 }
 
 .call-bar-status.status-warning {
-  color: #ff6b35;
-  font-weight: 600;
+  color: #ffd8c2;
+  background: rgba(255, 107, 53, 0.28);
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
   animation: callPulse 0.8s ease-in-out infinite;
 }
 
@@ -688,8 +705,8 @@ defineExpose({
 }
 
 .call-btn {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border: none;
   border-radius: 50%;
   display: flex;
@@ -697,30 +714,18 @@ defineExpose({
   justify-content: center;
   cursor: pointer;
   transition: all 0.2s;
-  font-size: 16px;
+  font-size: 18px;
   color: #fff;
-}
-
-.call-btn:hover {
-  transform: scale(1.1);
 }
 
 .call-btn.accept {
   background: #34c759;
 }
-.call-btn.accept:hover {
-  background: #2db84d;
-}
-
 .call-btn.decline {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.16);
 }
-.call-btn.decline:hover {
-  background: #ff3b30;
-}
-
 .call-btn .iconfont {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 @keyframes callSlide {

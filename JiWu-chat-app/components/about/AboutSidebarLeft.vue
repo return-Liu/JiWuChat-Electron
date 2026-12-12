@@ -38,18 +38,18 @@ const navItems: Array<{ label: string; value: Section }> = [
 
 <style scoped>
 .about-sidebar-left {
-  width: 200px;
+  width: 212px;
   flex-shrink: 0;
-  padding: 32px 16px;
+  padding: 24px 12px;
 }
 
 .about-nav-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 18px;
-  padding: 0 8px;
-  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  letter-spacing: 1px;
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
@@ -61,14 +61,14 @@ const navItems: Array<{ label: string; value: Section }> = [
 
 .about-nav-item {
   position: relative;
-  padding: 8px 12px;
-  font-size: 14px;
+  padding: 8px 10px;
+  font-size: 13.5px;
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s ease;
   font-weight: 500;
   font-family: "Alimama", Helvetica, sans-serif;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent !important;
 }
 
@@ -80,10 +80,22 @@ const navItems: Array<{ label: string; value: Section }> = [
 .about-nav-item.active {
   color: #5d33f6;
   font-weight: 600;
-  background: transparent !important;
+  background: rgba(93, 51, 246, 0.06) !important;
 }
 
-.dark .about-nav-item.active {
+.about-nav-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 14px;
+  border-radius: 0 3px 3px 0;
+  background: #5d33f6;
+  transform: translateY(-50%);
+}
+
+.home-dark .about-nav-item.active {
   color: #8b5cf6;
 }
 

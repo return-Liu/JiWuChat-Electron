@@ -21,7 +21,10 @@
     <div v-else class="changelog-layout">
       <!-- 左侧：版本列表（按主版本分组） -->
       <aside class="version-sidebar">
-        <h3 class="sidebar-title">版本列表</h3>
+        <div class="sidebar-head">
+          <span class="sidebar-title">版本列表</span>
+          <span class="sidebar-count">{{ releases.length }}</span>
+        </div>
         <div v-for="g in versionGroups" :key="g.major" class="version-group">
           <div class="version-group-label">{{ g.label }}</div>
           <ul class="version-nav">
@@ -33,7 +36,8 @@
               @click="selectRelease(r.version)"
             >
               <span class="version-tag">{{ r.version }}</span>
-              <span class="version-date">{{ formatDate(r.releaseDate) }}</span>
+              <span v-if="r.version === releases[0]?.version" class="version-latest">最新</span>
+              <span class="version-date">{{ formatDate(r.releaseDate || r.createdAt) }}</span>
             </li>
           </ul>
         </div>
@@ -42,9 +46,16 @@
       <!-- 中间：版本内容（结构化渲染） -->
       <main ref="scrollRef" class="release-main" @scroll="onScroll">
         <div v-if="currentRelease" class="release-content">
-          <div class="release-header">
+          <header class="release-header">
             <h2 class="release-title">{{ releaseTitle }}</h2>
-          </div>
+            <div class="release-meta">
+              <span class="release-version">v{{ currentRelease.version.replace(/^v/, "") }}</span>
+              <span v-if="currentRelease.isImportant" class="release-important">重要更新</span>
+              <span class="release-date">{{
+                formatDate(currentRelease.releaseDate || currentRelease.createdAt)
+              }}</span>
+            </div>
+          </header>
 
           <!-- 导语 -->
           <p v-if="handwritten.intro" class="release-intro">{{ handwritten.intro }}</p>
@@ -93,65 +104,81 @@
           </section>
 
           <!-- 下载 -->
-          <section v-if="handwritten.downloads.length > 0" id="downloads" class="category">
+          <section v-if="downloadGroups.length > 0" id="downloads" class="category">
             <h3 class="category-title">下载</h3>
+
+            <div class="download-grid">
+              <div v-for="g in downloadGroups" :key="g.platform" class="download-card">
+                <div class="download-card-head">
+                  <span class="download-platform">{{ g.platform }}</span>
+                  <span class="download-card-count">{{ g.items.length }} 个</span>
+                </div>
+                <a
+                  v-for="(d, di) in g.items"
+                  :key="di"
+                  class="download-row"
+                  :href="d.url || undefined"
+                  :target="d.url ? '_blank' : undefined"
+                  :rel="d.url ? 'noopener noreferrer' : undefined"
+                  :title="d.name"
+                >
+                  <span class="download-row-main">
+                    <span class="download-row-desc">{{
+                      stripPlatformName(d.platform) || d.platform
+                    }}</span>
+                    <span v-if="extOf(d.name)" class="download-row-ext">{{ extOf(d.name) }}</span>
+                  </span>
+                  <span class="download-row-action">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="13"
+                      height="13"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M12 4v10" />
+                      <path d="m7.5 10 4.5 5 4.5-5" />
+                      <path d="M4 19h16" />
+                    </svg>
+                    下载
+                  </span>
+                </a>
+              </div>
+            </div>
+
             <p class="download-tip">
               其他版本可在
               <a
-                :href="`https://github.com/JiWuChat/JiWuChat/releases/tag/v${currentRelease.version.replace(/^v/, '')}`"
+                :href="`https://github.com/return-Liu/JiWuChat-Electron/releases/tag/v${currentRelease.version.replace(/^v/, '')}`"
                 target="_blank"
                 rel="noopener noreferrer"
                 >Release 页面</a
               >
-              下载
-              <br />
-              Version Info:
+              下载，变更明细见
               <a
-                :href="`https://github.com/JiWuChat/JiWuChat/compare/v${currentRelease.version.replace(/^v/, '')}...main`"
+                :href="`https://github.com/return-Liu/JiWuChat-Electron/compare/v${currentRelease.version.replace(/^v/, '')}...main`"
                 target="_blank"
                 rel="noopener noreferrer"
                 >Full Changelog</a
               >
             </p>
 
-            <ul class="download-list">
-              <li v-for="(d, di) in handwritten.downloads" :key="di" class="download-row">
-                <span class="download-icon" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
-                    <path
-                      d="M2.75 14A1.75 1.75 0 0 1 1 12.25v-2.5a.75.75 0 0 1 1.5 0v2.5c0 .138.112.25.25.25h10.5a.25.25 0 0 0 .25-.25v-2.5a.75.75 0 0 1 1.5 0v2.5A1.75 1.75 0 0 1 13.25 14Z"
-                    />
-                    <path
-                      d="M7.25 7.689V2a.75.75 0 0 1 1.5 0v5.689l1.97-1.969a.749.749 0 1 1 1.06 1.06l-3.25 3.25a.749.749 0 0 1-1.06 0L4.22 6.78a.749.749 0 1 1 1.06-1.06l1.97 1.969Z"
-                    />
-                  </svg>
-                </span>
-                <div class="download-info">
-                  <a
-                    v-if="d.url"
-                    class="download-name"
-                    :href="d.url"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    {{ d.name }}
-                  </a>
-                  <span v-else class="download-name disabled">{{ d.name }}</span>
-                  <span class="download-platform">{{ d.platform }}</span>
-                </div>
-                <span v-if="d.url" class="download-size">下载</span>
-              </li>
-            </ul>
-
             <p class="download-thanks">感谢大家的支持！❤️（Star ⭐ Fork 🍴 Issue 💬...）</p>
           </section>
 
           <!-- 翻页 -->
           <nav class="release-pager">
-            <a v-if="prevRelease" class="pager-link" @click="goPrev">‹ {{ prevRelease.version }}</a>
+            <a v-if="prevRelease" class="pager-link" @click="goPrev">
+              <span class="pager-dir">上一版本</span>
+              <span class="pager-version">{{ prevRelease.version }}</span>
+            </a>
             <span v-else class="pager-placeholder"></span>
             <a v-if="nextRelease" class="pager-link pager-next" @click="goNext">
-              {{ nextRelease.version }} ›
+              <span class="pager-dir">下一版本</span>
+              <span class="pager-version">{{ nextRelease.version }}</span>
             </a>
             <span v-else class="pager-placeholder"></span>
           </nav>
@@ -243,6 +270,40 @@ const RESERVED_HEADINGS = new Set(["更新说明", "后续计划", "下载"]);
 const customSections = computed(() =>
   handwritten.value.sections.filter((sec) => sec.heading && !RESERVED_HEADINGS.has(sec.heading)),
 );
+
+/** 下载项按平台分组，供卡片化展示 */
+const PLATFORM_ORDER = ["Windows", "macOS", "Linux", "其他"];
+const downloadGroups = computed(() => {
+  const groups: { platform: string; items: typeof handwritten.value.downloads }[] = [];
+  for (const item of handwritten.value.downloads) {
+    const platform = /^windows/i.test(item.platform)
+      ? "Windows"
+      : /^mac\s*os|^macintosh/i.test(item.platform)
+        ? "macOS"
+        : /^linux/i.test(item.platform)
+          ? "Linux"
+          : "其他";
+    let group = groups.find((g) => g.platform === platform);
+    if (!group) {
+      group = { platform, items: [] };
+      groups.push(group);
+    }
+    group.items.push(item);
+  }
+  return groups.sort(
+    (a, b) => PLATFORM_ORDER.indexOf(a.platform) - PLATFORM_ORDER.indexOf(b.platform),
+  );
+});
+
+/** 去掉平台说明里的平台名，如「Windows x64 安装程序」→「x64 安装程序」 */
+const stripPlatformName = (label: string): string =>
+  (label || "").replace(/^(windows|mac\s*os|macintosh|linux)[\s:：-]*/i, "").trim();
+
+/** 取安装包后缀作为格式徽章 */
+const extOf = (name: string): string => {
+  const matched = (name || "").match(/\.([a-z0-9]{1,8})$/i);
+  return matched ? matched[1].toUpperCase() : "";
+};
 
 /** 右侧目录：更新说明 + 后续计划 + 下载 + 自定义分区 */
 const tocItems = computed(() => {
@@ -361,6 +422,10 @@ watch(
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: var(--bg-secondary, #fff);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 18px;
+  box-shadow: 0 4px 20px rgba(17, 24, 39, 0.04);
 }
 
 .state-box {
@@ -411,19 +476,35 @@ watch(
 
 /* 左侧版本列表 */
 .version-sidebar {
-  width: 220px;
+  width: 240px;
   flex-shrink: 0;
+  padding: 18px 12px;
   border-right: 1px solid var(--border-color, #e5e7eb);
-  padding: 16px 12px;
+  background: var(--bg-tertiary, #fafbfc);
   overflow-y: auto;
 }
 
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 12px;
+}
+
 .sidebar-title {
-  margin: 0 0 12px;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-secondary, #6b7280);
-  padding: 0 8px;
+}
+
+.sidebar-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(93, 51, 246, 0.1);
+  font-size: 11px;
+  font-weight: 600;
+  color: #5d33f6;
 }
 
 .version-group {
@@ -435,12 +516,12 @@ watch(
 }
 
 .version-group-label {
-  padding: 4px 8px;
-  margin-bottom: 4px;
-  font-size: 12px;
+  padding: 0 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
   font-weight: 700;
-  color: var(--text-secondary, #6b7280);
-  letter-spacing: 0.3px;
+  color: var(--text-secondary, #9ca3af);
+  letter-spacing: 0.4px;
 }
 
 .version-nav {
@@ -450,11 +531,18 @@ watch(
 }
 
 .version-item {
-  padding: 10px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: background 0.2s;
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 9px 10px;
   margin-bottom: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    box-shadow 0.2s;
 }
 
 .version-item:hover {
@@ -462,12 +550,23 @@ watch(
 }
 
 .version-item.active {
-  background: rgba(93, 51, 246, 0.08);
+  background: var(--bg-secondary, #fff);
+  box-shadow: 0 1px 4px rgba(17, 24, 39, 0.08);
+}
+
+.version-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #5d33f6;
 }
 
 .version-tag {
-  display: block;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--text-primary, #111827);
 }
@@ -476,46 +575,90 @@ watch(
   color: #5d33f6;
 }
 
+.version-latest {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(93, 51, 246, 0.12);
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #5d33f6;
+}
+
 .version-date {
-  display: block;
-  font-size: 12px;
+  width: 100%;
+  font-size: 11px;
   color: var(--text-secondary, #9ca3af);
-  margin-top: 4px;
 }
 
 /* 中间内容 */
 .release-main {
   flex: 1;
   overflow-y: auto;
-  padding: 24px 32px;
+  padding: 28px 36px 40px;
   scroll-behavior: smooth;
 }
 
 .release-content {
-  max-width: 760px;
+  max-width: 740px;
   margin: 0 auto;
 }
 
 .release-header {
   padding-bottom: 16px;
+  margin-bottom: 18px;
   border-bottom: 1px solid var(--border-color, #e5e7eb);
-  margin-bottom: 20px;
 }
 
 .release-title {
-  margin: 0;
-  font-size: 24px;
+  margin: 0 0 10px;
+  font-size: 25px;
   font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: 0.2px;
   color: var(--text-primary, #111827);
-  text-align: center;
+}
+
+.release-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.release-version {
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: rgba(93, 51, 246, 0.1);
+  font-size: 12px;
+  font-weight: 600;
+  color: #5d33f6;
+}
+
+.release-important {
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: rgba(255, 77, 79, 0.12);
+  font-size: 11px;
+  font-weight: 500;
+  color: #ff4d4f;
+}
+
+.release-date {
+  font-size: 12px;
+  color: var(--text-secondary, #9ca3af);
 }
 
 /* 导语 */
 .release-intro {
-  margin: 0 0 20px;
-  font-size: 15px;
-  line-height: 1.7;
-  color: var(--text-primary, #111827);
+  margin: 0 0 22px;
+  padding: 12px 16px;
+  border-left: 3px solid #5d33f6;
+  border-radius: 0 10px 10px 0;
+  background: var(--bg-tertiary, #f6f8fa);
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--text-secondary, #374151);
 }
 
 /* 更新说明：GitHub commit 风格 */
@@ -643,24 +786,36 @@ watch(
 }
 
 .category-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 14px;
-  padding-bottom: 8px;
-  font-size: 17px;
+  padding: 0;
+  border: none;
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary, #111827);
-  border-bottom: 1px solid var(--border-color, #e5e7eb);
 }
 
-/* 下载：GitHub Release Assets 列表风格 */
+.category-title::before {
+  content: "";
+  flex-shrink: 0;
+  width: 3px;
+  height: 15px;
+  border-radius: 2px;
+  background: #5d33f6;
+}
+
+/* 下载：平台分组卡片 */
 .download-tip {
-  margin: 0 0 14px;
-  font-size: 13px;
+  margin: 14px 0 0;
+  font-size: 12px;
   line-height: 1.7;
   color: var(--text-secondary, #6b7280);
 }
 
 .download-tip a {
-  color: var(--color-brand, #0969da);
+  color: #5d33f6;
   text-decoration: none;
 }
 
@@ -668,122 +823,152 @@ watch(
   text-decoration: underline;
 }
 
-.download-list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 16px;
+.download-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.download-card {
   border: 1px solid var(--border-color, #e5e7eb);
-  border-radius: 8px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--bg-secondary, #fff);
+}
+
+.download-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--bg-tertiary, #f6f8fa);
+}
+
+.download-platform {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary, #111827);
+}
+
+.download-card-count {
+  font-size: 11px;
+  color: var(--text-secondary, #9ca3af);
 }
 
 .download-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--border-color, #e5e7eb);
-  transition: background 0.15s;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+  text-decoration: none;
+  transition: background 0.2s;
 }
 
-.download-row:last-child {
-  border-bottom: none;
+.download-row:first-of-type {
+  border-top: none;
 }
 
 .download-row:hover {
-  background: var(--bg-hover, #f6f8fa);
+  background: rgba(93, 51, 246, 0.05);
 }
 
-.download-icon {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: rgba(93, 51, 246, 0.08);
-  color: #5d33f6;
-}
-
-.download-info {
-  flex: 1;
+.download-row-main {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
   min-width: 0;
 }
 
-.download-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--color-brand, #0969da);
-  text-decoration: none;
-  word-break: break-all;
+.download-row-desc {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-primary, #374151);
 }
 
-.download-name:hover {
-  text-decoration: underline;
-}
-
-.download-name.disabled {
-  color: var(--text-primary, #111827);
-  cursor: default;
-}
-
-.download-platform {
-  font-size: 12px;
-  color: var(--text-secondary, #9ca3af);
-}
-
-.download-size {
+.download-row-ext {
   flex-shrink: 0;
+  padding: 0 5px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 4px;
+  background: var(--bg-tertiary, #f6f8fa);
+  font-size: 10px;
+  line-height: 16px;
+  color: var(--text-secondary, #9ca3af);
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+.download-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(93, 51, 246, 0.08);
   font-size: 12px;
   font-weight: 500;
   color: #5d33f6;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: rgba(93, 51, 246, 0.08);
-  opacity: 0;
-  transition: opacity 0.2s;
+  transition: all 0.2s;
 }
 
-.download-row:hover .download-size {
-  opacity: 1;
+.download-row:hover .download-row-action {
+  background: #5d33f6;
+  color: #fff;
 }
 
 .download-thanks {
-  margin: 16px 0 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-primary, #111827);
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary, #9ca3af);
   text-align: center;
+  font-weight: 400;
 }
 
 /* 翻页 */
 .release-pager {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: stretch;
+  gap: 12px;
   margin-top: 28px;
-  padding-top: 16px;
+  padding-top: 18px;
   border-top: 1px solid var(--border-color, #e5e7eb);
 }
 
 .pager-link {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: 10px;
+  font-size: 13px;
   color: #5d33f6;
-  font-size: 14px;
   cursor: pointer;
   text-decoration: none;
+  transition: all 0.2s;
 }
 
 .pager-link:hover {
-  text-decoration: underline;
+  border-color: #5d33f6;
+  background: rgba(93, 51, 246, 0.04);
 }
 
 .pager-next {
   text-align: right;
+  align-items: flex-end;
+}
+
+.pager-dir {
+  font-size: 11px;
+  color: var(--text-secondary, #9ca3af);
+}
+
+.pager-version {
+  font-weight: 600;
 }
 
 .pager-placeholder {
@@ -795,8 +980,13 @@ watch(
   width: 200px;
   flex-shrink: 0;
   border-left: 1px solid var(--border-color, #e5e7eb);
-  padding: 16px 12px;
+  padding: 18px 12px;
   overflow-y: auto;
+}
+
+.toc-sidebar .sidebar-title {
+  display: block;
+  padding: 0 8px 12px;
 }
 
 .toc-nav {
@@ -805,24 +995,38 @@ watch(
   margin: 0;
 }
 
+.toc-nav {
+  position: relative;
+}
+
+.toc-nav::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--border-color, #e5e7eb);
+}
+
 .toc-item {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 7px 8px;
+  border-radius: 8px;
   font-size: 13px;
+  line-height: 1.4;
   color: var(--text-secondary, #6b7280);
   cursor: pointer;
-  padding: 7px 8px;
-  border-radius: 6px;
   transition:
     color 0.2s,
     background 0.2s;
-  line-height: 1.4;
 }
 
 .toc-item:hover {
   color: #5d33f6;
-  background: var(--bg-hover, #f3f4f6);
+  background: rgba(93, 51, 246, 0.05);
 }
 
 .toc-item.active {
@@ -845,8 +1049,34 @@ watch(
 }
 
 .toc-empty {
+  padding: 0 8px;
   font-size: 13px;
   color: var(--text-secondary, #9ca3af);
-  padding: 0 8px;
+}
+
+/* 响应式 */
+@media (max-width: 1180px) {
+  .toc-sidebar {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .version-sidebar {
+    width: 180px;
+    padding: 14px 8px;
+  }
+
+  .release-main {
+    padding: 18px 16px 28px;
+  }
+
+  .release-title {
+    font-size: 21px;
+  }
+
+  .download-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

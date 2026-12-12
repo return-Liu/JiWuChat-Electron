@@ -12,34 +12,41 @@
 .about-banner {
   display: flex;
   justify-content: center;
-  padding: 20px 0 32px;
+  padding: 28px 20px;
+  margin-bottom: 28px;
+  border: 1px solid var(--border-color);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(93, 51, 246, 0.08), rgba(93, 51, 246, 0.01));
 }
 
 .banner-content {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .banner-logo {
-  width: 72px;
-  height: 72px;
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
   object-fit: contain;
 }
 
 .banner-title {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 700;
+  letter-spacing: 0.3px;
   color: var(--text-primary);
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
 .banner-subtitle {
-  font-size: 14px;
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.6;
   color: var(--text-secondary);
   font-weight: 500;
   font-family: "Alimama", Helvetica, sans-serif;
-  margin: 0;
 }
 </style>

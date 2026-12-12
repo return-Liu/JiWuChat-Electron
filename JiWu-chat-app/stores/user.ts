@@ -129,10 +129,18 @@ export const useUserStore = defineStore("user", () => {
 
     user.value = { ...userData }; // 解构生成新对象，确保响应式
 
-    // 缓存用户头像到 localStorage，供登录页使用
+    // 缓存头像和昵称到 localStorage，供登录页快捷登录展示
     if (userData.avatar) {
       try {
         localStorage.setItem("user-avatar", userData.avatar);
+      } catch (e) {
+        // localStorage 不可用时忽略
+      }
+    }
+    const cachedNickname = userData.nickname || userData.username;
+    if (cachedNickname) {
+      try {
+        localStorage.setItem("user-nickname", cachedNickname);
       } catch (e) {
         // localStorage 不可用时忽略
       }
@@ -227,10 +235,18 @@ export const useUserStore = defineStore("user", () => {
       const response = await request.get("/users/profile");
       user.value = response.data;
 
-      // 缓存用户头像到 localStorage，供登录页使用
+      // 缓存头像和昵称到 localStorage，供登录页使用
       if (response.data?.avatar) {
         try {
           localStorage.setItem("user-avatar", response.data.avatar);
+        } catch (e) {
+          // localStorage 不可用时忽略
+        }
+      }
+      const fetchedNickname = response.data?.nickname || response.data?.username;
+      if (fetchedNickname) {
+        try {
+          localStorage.setItem("user-nickname", fetchedNickname);
         } catch (e) {
           // localStorage 不可用时忽略
         }
@@ -295,10 +311,18 @@ export const useUserStore = defineStore("user", () => {
         clearContactsCache(String(user.value.id));
       }
 
-      // 如果更新了头像，同步缓存到 localStorage
+      // 更新头像/昵称时同步缓存，供登录页展示
       if (response.data?.avatar) {
         try {
           localStorage.setItem("user-avatar", response.data.avatar);
+        } catch (e) {
+          // localStorage 不可用时忽略
+        }
+      }
+      const updatedNickname = response.data?.nickname || response.data?.username;
+      if (updatedNickname) {
+        try {
+          localStorage.setItem("user-nickname", updatedNickname);
         } catch (e) {
           // localStorage 不可用时忽略
         }

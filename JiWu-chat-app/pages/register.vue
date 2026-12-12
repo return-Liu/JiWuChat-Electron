@@ -1,7 +1,7 @@
 <template>
   <div :class="['register-container', { 'electron-mode': isElectronEnv }]">
-    <!-- ===== 桌面端：QQ 式简洁注册框 ===== -->
-    <div v-if="isElectronEnv" class="electron-register">
+    <!-- 桌面端已统一复用 Web 端注册界面，保留此分支仅作历史兼容 -->
+    <div v-if="false" class="electron-register">
       <div class="electron-brand">
         <img src="../public/jiwuchat-elctron.png" alt="" class="electron-logo" />
         <h1 class="electron-title">注册账号</h1>
@@ -144,10 +144,16 @@
       </div>
     </div>
 
-    <!-- ===== Web 端：保持原有布局 ===== -->
-    <div v-else :class="['register-wrapper']">
+    <!-- 桌面端与 Web 端共用布局 -->
+    <div class="register-wrapper">
       <div class="register-header">
         <div class="header-icon-wrapper">
+          <img
+            v-if="isElectronEnv"
+            src="../public/jiwuchat-elctron.png"
+            alt="极物聊天"
+            class="register-brand-logo"
+          />
           <h2>注册账号</h2>
         </div>
         <p>加入极物聊天，开始你的即时通讯体验</p>
@@ -488,7 +494,7 @@ onUnmounted(() => {
   --ink-900: #000000;
   --ink-700: #1a1a1a;
   --ink-500: #333333;
-  --ink-300: #999999;
+  --ink-300: #7a86a8;
 
   width: 100%;
   max-width: 360px;
@@ -717,12 +723,58 @@ onUnmounted(() => {
     height: auto;
     padding: 0;
     background: #ffffff;
-    align-items: stretch;
-    justify-content: flex-start;
+    align-items: center;
+    justify-content: center;
     overflow: hidden;
 
     .register-wrapper {
-      margin-top: 20px;
+      width: 100%;
+      max-width: 380px;
+      padding: 14px 20px;
+      margin: 0 auto;
+      overflow: visible;
+      border: none;
+      box-shadow: none;
+      background: transparent;
+    }
+
+    .register-header {
+      margin-bottom: 14px;
+
+      .register-brand-logo {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 6px;
+      }
+
+      h2 {
+        font-size: 20px;
+        margin-bottom: 4px;
+      }
+
+      p {
+        font-size: 12px;
+      }
+    }
+
+    .register-form {
+      .form-item {
+        margin-bottom: 9px;
+      }
+
+      :deep(.ant-input) {
+        height: 36px;
+      }
+
+      .register-btn {
+        height: 38px;
+        margin-bottom: 4px;
+      }
+
+      .login-link {
+        margin-top: 6px;
+        font-size: 13px;
+      }
     }
   }
 }
@@ -1092,6 +1144,13 @@ onUnmounted(() => {
   position: relative;
   z-index: 1;
 
+  .register-brand-logo {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+    margin-bottom: 10px;
+  }
+
   .header-icon-wrapper {
     position: relative;
     display: inline-block;
@@ -1131,7 +1190,7 @@ onUnmounted(() => {
 
   p {
     font-size: 14px;
-    color: #8c8c8c;
+    color: #4a5578;
     margin: 0;
     letter-spacing: 0.5px;
   }
@@ -1384,7 +1443,7 @@ onUnmounted(() => {
   .login-link {
     margin-top: 10px;
     font-size: 14px;
-    color: #8c8c8c;
+    color: #4a5578;
     text-align: center;
   }
 

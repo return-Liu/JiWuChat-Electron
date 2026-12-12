@@ -53,62 +53,6 @@ export const getPlatform = (): string => {
   return "web";
 };
 
-// ============= 统一窗口管理器封装 =============
-
-export interface DesktopWindowOptions {
-  route: string;
-  type?: "main" | "auxiliary" | "modal" | "popup";
-  title?: string;
-  restoreTarget?: string;
-  session?: Record<string, any>;
-  width?: number;
-  height?: number;
-  modal?: boolean;
-  frame?: boolean;
-  parentId?: string;
-}
-
-export const openDesktopWindow = async (
-  options: DesktopWindowOptions
-): Promise<{ success: boolean; action?: string; id?: string; error?: string }> => {
-  if (!isElectron() || !window.electronAPI?.openWindow) {
-    return { success: false, error: "非 Electron 环境" };
-  }
-  try {
-    return await window.electronAPI.openWindow(options);
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "打开窗口失败",
-    };
-  }
-};
-
-export const focusWindowById = async (id: string) => {
-  if (!isElectron() || !window.electronAPI?.focusWindow) return;
-  return await window.electronAPI.focusWindow(id);
-};
-
-export const closeWindowById = async (id: string) => {
-  if (!isElectron() || !window.electronAPI?.closeWindowById) return;
-  return await window.electronAPI.closeWindowById(id);
-};
-
-export const restoreWindowById = async (id: string) => {
-  if (!isElectron() || !window.electronAPI?.restoreWindowById) return;
-  return await window.electronAPI.restoreWindowById(id);
-};
-
-export const setWindowSession = async (id: string, session: Record<string, any>) => {
-  if (!isElectron() || !window.electronAPI?.setWindowSession) return;
-  return await window.electronAPI.setWindowSession(id, session);
-};
-
-export const getWindowSession = async (id: string): Promise<Record<string, any>> => {
-  if (!isElectron() || !window.electronAPI?.getWindowSession) return {};
-  return await window.electronAPI.getWindowSession(id);
-};
-
 export const openExternalLink = (url: string): void => {
   if (isElectron()) {
     const { shell } = require("electron");
@@ -130,35 +74,38 @@ const lastClickTimestamps = new Map<string, number>();
 const resultCache = new Map<string, { result: any; timestamp: number }>();
 const RESULT_CACHE_TTL = 2000; // 结果缓存 2 秒
 
-export const openAuxiliaryWindow = async (pageName: string): Promise<{
+export const openAuxiliaryWindow = async (
+  pageName: string,
+  opts: { dedupe?: boolean } = {},
+): Promise<{
   success: boolean;
   action: "created" | "focused";
   error?: string;
 }> => {
+  const dedupe = opts.dedupe !== false;
   // 完整路径（含子路径和 query），用于加载正确路由
   const fullPath = pageName.startsWith("/") ? pageName : `/${pageName}`;
-  // 窗口标识：仅用第一段路径（去掉 query），用于窗口去重/聚焦/预热池
-  const normalizedName = fullPath.replace(/^\//, "").split("?")[0].split("/")[0];
+  // 窗口标识：完整路径（含子路径和 query），与主进程窗口注册表一致
+  const normalizedName = fullPath.replace(/^\//, "");
 
-  // 检查结果缓存（短时间内重复调用直接返回上次结果）
-  const cached = resultCache.get(fullPath);
-  if (cached && Date.now() - cached.timestamp < RESULT_CACHE_TTL) {
-    return cached.result;
-  }
+  if (dedupe) {
+    const cached = resultCache.get(fullPath);
+    if (cached && Date.now() - cached.timestamp < RESULT_CACHE_TTL) {
+      return cached.result;
+    }
 
-  // 防抖：防止快速双击
-  const now = Date.now();
-  const lastClick = lastClickTimestamps.get(normalizedName) || 0;
-  if (now - lastClick < DEBOUNCE_DELAY) {
-    console.warn(`窗口 ${normalizedName} 操作过于频繁，已忽略`);
-    return { success: false, action: "created", error: "操作过于频繁" };
-  }
-  lastClickTimestamps.set(normalizedName, now);
+    const now = Date.now();
+    const lastClick = lastClickTimestamps.get(normalizedName) || 0;
+    if (now - lastClick < DEBOUNCE_DELAY) {
+      console.warn(`窗口 ${normalizedName} 操作过于频繁，已忽略`);
+      return { success: false, action: "created", error: "操作过于频繁" };
+    }
+    lastClickTimestamps.set(normalizedName, now);
 
-  // 防止重复点击（同一窗口正在创建中）
-  if (loadingStates.get(normalizedName)) {
-    console.warn(`窗口 ${normalizedName} 正在打开中，请勿重复点击`);
-    return { success: false, action: "created", error: "正在打开中" };
+    if (loadingStates.get(normalizedName)) {
+      console.warn(`窗口 ${normalizedName} 正在打开中，请勿重复点击`);
+      return { success: false, action: "created", error: "正在打开中" };
+    }
   }
 
   if (!isElectron() || !window.electronAPI?.openAuxiliaryWindow) {
@@ -166,15 +113,11 @@ export const openAuxiliaryWindow = async (pageName: string): Promise<{
   }
 
   try {
-    loadingStates.set(normalizedName, true);
+    if (dedupe) loadingStates.set(normalizedName, true);
     const result = await window.electronAPI.openAuxiliaryWindow(fullPath);
 
-    // 缓存成功结果
-    if (result.success) {
-      resultCache.set(fullPath, {
-        result,
-        timestamp: Date.now(),
-      });
+    if (dedupe && result.success) {
+      resultCache.set(fullPath, { result, timestamp: Date.now() });
     }
 
     return result;
@@ -182,8 +125,7 @@ export const openAuxiliaryWindow = async (pageName: string): Promise<{
     console.error(`打开辅助窗口失败: ${normalizedName}`, error);
     return { success: false, action: "created", error: (error as Error).message };
   } finally {
-    // 立即清除加载状态（主进程已有 pendingWindows 防并发）
-    loadingStates.delete(normalizedName);
+    if (dedupe) loadingStates.delete(normalizedName);
   }
 };
 
@@ -232,6 +174,20 @@ export const isAuxiliaryWindow = async (): Promise<boolean> => {
     }
   }
   return false;
+};
+
+/**
+ * 从辅助窗口跳回主窗口路由
+ */
+export const navigateMainWindow = async (pageName: string): Promise<boolean> => {
+  if (!isElectron() || !window.electronAPI?.navigateMainWindow) return false;
+  try {
+    const result = await window.electronAPI.navigateMainWindow(pageName);
+    return result?.success !== false;
+  } catch (error) {
+    console.error("跳转主窗口失败:", error);
+    return false;
+  }
 };
 
 /**

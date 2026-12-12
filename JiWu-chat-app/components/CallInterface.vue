@@ -1,5 +1,6 @@
 <template>
   <div class="call-interface-root" ref="callRoot">
+    <audio ref="remoteAudio" autoplay hidden></audio>
     <Teleport to="body">
       <div
         v-if="isMinimized && (callStore.isCalling || callStore.isInCall)"
@@ -602,6 +603,7 @@ const newFeatures = [
 
 // ==================== 视频引用 ====================
 const remoteVideo = ref<HTMLVideoElement | null>(null);
+const remoteAudio = ref<HTMLAudioElement | null>(null);
 const localVideo = ref<HTMLVideoElement | null>(null);
 const localVideoPip = ref<HTMLVideoElement | null>(null);
 const remoteVideoPip = ref<HTMLVideoElement | null>(null);
@@ -689,11 +691,27 @@ const updateMenuPosition = () => {
   const cardRect = document.querySelector(".call-card")?.getBoundingClientRect();
   if (!cardRect) return;
 
-  const relativeBottom = cardRect.bottom - triggerRect.top + 10;
-  const relativeRight = cardRect.right - triggerRect.right + 10;
+  const relativeRight = Math.max(8, cardRect.right - triggerRect.right + 10);
+  const maxHeight = Math.max(200, Math.min(420, cardRect.height - 100));
+  const isBottomTrigger = triggerRect.top > cardRect.top + cardRect.height * 0.55;
 
-  menuStyle.value = { bottom: relativeBottom + "px", right: relativeRight + "px" };
-  arrowStyle.value = { right: "20px", bottom: "-6px" };
+  if (isBottomTrigger) {
+    menuStyle.value = {
+      bottom: cardRect.bottom - triggerRect.top + 10 + "px",
+      top: "auto",
+      right: relativeRight + "px",
+      maxHeight: maxHeight + "px",
+    };
+    arrowStyle.value = { right: "20px", bottom: "-6px", top: "auto", transform: "rotate(45deg)" };
+  } else {
+    menuStyle.value = {
+      top: triggerRect.bottom - cardRect.top + 10 + "px",
+      bottom: "auto",
+      right: relativeRight + "px",
+      maxHeight: maxHeight + "px",
+    };
+    arrowStyle.value = { right: "20px", top: "-6px", bottom: "auto", transform: "rotate(225deg)" };
+  }
 };
 
 // ==================== 设备选择 ====================
@@ -839,6 +857,10 @@ const bindStreamsToVideos = () => {
   if (remoteStream) {
     if (remoteVideo.value) remoteVideo.value.srcObject = remoteStream;
     if (remoteVideoPip.value) remoteVideoPip.value.srcObject = remoteStream;
+    if (remoteAudio.value) {
+      remoteAudio.value.srcObject = remoteStream;
+      remoteAudio.value.play().catch(() => {});
+    }
   }
 
   if (localStream) {
@@ -992,6 +1014,10 @@ watch(
     if (!stream) return;
     if (remoteVideo.value) remoteVideo.value.srcObject = stream;
     if (remoteVideoPip.value) remoteVideoPip.value.srcObject = stream;
+    if (remoteAudio.value) {
+      remoteAudio.value.srcObject = stream;
+      remoteAudio.value.play().catch(() => {});
+    }
     isRemoteAudioEnabled.value = true;
     isRemoteVideoEnabled.value = true;
   },
@@ -1007,9 +1033,9 @@ watch(
   { immediate: true },
 );
 watch(
-  () => callStore.isInCall,
-  (val) => {
-    if (!val && !callStore.isCalling) isMinimized.value = false;
+  [() => callStore.isCalling, () => callStore.isInCall],
+  () => {
+    isMinimized.value = false;
   },
 );
 
@@ -1048,6 +1074,40 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 通话主题令牌：日间默认，夜间由 html.dark 覆盖（Teleport 节点同样生效） */
+:global(html) {
+  --call-card-bg: var(--card-bg);
+  --call-surface: var(--card-bg);
+  --call-surface-soft: rgba(255, 255, 255, 0.38);
+  --call-surface-strong: #ffffff;
+  --call-text: #253153;
+  --call-text-soft: #6b7a9c;
+  --call-border: rgba(125, 146, 190, 0.22);
+  --call-hover: rgba(79, 110, 245, 0.09);
+  --call-control-bg: rgba(255, 255, 255, 0.6);
+  --call-chip-bg: rgba(255, 255, 255, 0.55);
+  --call-video-bg: rgba(24, 38, 78, 0.08);
+  --call-shadow: rgba(37, 51, 99, 0.16);
+  --call-pulse: rgba(99, 130, 255, 0.18);
+  --call-accent: #4f6df5;
+  --call-danger: #e5484d;
+}
+:global(html.dark) {
+  --call-card-bg: var(--card-bg);
+  --call-surface: var(--card-bg);
+  --call-surface-soft: rgba(255, 255, 255, 0.05);
+  --call-surface-strong: #232b43;
+  --call-text: #f1f5ff;
+  --call-text-soft: #aab6d6;
+  --call-border: rgba(160, 178, 220, 0.18);
+  --call-hover: rgba(138, 168, 255, 0.12);
+  --call-control-bg: rgba(255, 255, 255, 0.08);
+  --call-chip-bg: rgba(255, 255, 255, 0.07);
+  --call-video-bg: rgba(0, 0, 0, 0.28);
+  --call-shadow: rgba(0, 0, 0, 0.45);
+  --call-pulse: rgba(138, 168, 255, 0.16);
+}
+
 /* ============================================================
    1. 最小化悬浮窗
    ============================================================ */
@@ -1056,19 +1116,15 @@ onUnmounted(() => {
   bottom: 20px;
   right: 20px;
   z-index: 9999;
-  background: linear-gradient(145deg, #ffffff, #f5f7ff);
-  border-radius: 14px;
+  background: var(--call-surface-strong);
+  border-radius: 16px;
   padding: 10px 14px;
-  min-width: 200px;
-  box-shadow: 0 4px 20px rgba(50, 70, 150, 0.12);
+  min-width: 210px;
+  box-shadow: 0 10px 34px var(--call-shadow);
   cursor: pointer;
-  border: 1px solid rgba(180, 200, 255, 0.2);
+  border: 1px solid var(--call-border);
   transition: all 0.3s ease;
   user-select: none;
-}
-.call-mini-window:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 32px rgba(50, 70, 150, 0.18);
 }
 .call-mini-content {
   display: flex;
@@ -1080,7 +1136,7 @@ onUnmounted(() => {
   height: 36px;
   border-radius: 50%;
   object-fit: cover;
-  border: 2px solid #eef1f5;
+  border: 2px solid var(--call-border);
   flex-shrink: 0;
 }
 .call-mini-info {
@@ -1099,9 +1155,25 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 .call-mini-status {
-  font-size: 11px;
-  color: var(--text-tertiary);
+  font-size: 12px;
+  color: var(--call-text-soft);
   line-height: 1.3;
+}
+
+:global(html.dark .call-mini-window) {
+  background: var(--card-bg);
+  border-color: var(--border-color);
+}
+
+:global(html.dynamic-theme .call-mini-window) {
+  background: var(--dt-panel-solid, #1b1b20);
+  border-color: rgba(255, 255, 255, 0.24);
+}
+
+:global(html.dynamic-theme .call-mini-window .call-mini-name),
+:global(html.dynamic-theme .call-mini-window .call-mini-status) {
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.55);
 }
 
 @keyframes pulse-dot {
@@ -1129,10 +1201,6 @@ onUnmounted(() => {
   flex-shrink: 0;
   transition: all 0.25s ease;
   font-size: 14px;
-}
-.call-mini-hangup:hover {
-  background: #c62828;
-  transform: scale(1.1);
 }
 
 /* ============================================================
@@ -1162,27 +1230,15 @@ onUnmounted(() => {
 /* 卡片 */
 .call-card {
   position: relative;
-  width: min(720px, 95vw);
-  background: linear-gradient(160deg, #eef3ff 0%, #e0e8ff 30%, #d5deff 60%, #e4eaff 100%);
-  background-size: 200% 200%;
-  animation: gradientShift 12s ease-in-out infinite alternate;
+  width: min(760px, 95vw);
+  background: var(--call-card-bg);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transform: scale(1);
-  transition: transform 0.3s ease;
-}
-
-@keyframes gradientShift {
-  0% {
-    background-position: 0% 0%;
-  }
-  50% {
-    background-position: 100% 100%;
-  }
-  100% {
-    background-position: 0% 0%;
-  }
+  color: var(--call-text);
+  border: 1px solid var(--call-border);
+  border-radius: 24px;
+  box-shadow: 0 30px 90px var(--call-shadow);
 }
 
 /* 装饰光晕 */
@@ -1250,19 +1306,18 @@ onUnmounted(() => {
   justify-content: space-between;
   height: 44px;
   padding: 0 18px;
-  background: rgba(255, 255, 255, 0.35);
+  background: var(--call-surface-soft);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  border-bottom: 1px solid var(--call-border);
   -webkit-app-region: drag;
   cursor: move;
   flex-shrink: 0;
 }
 .call-titlebar-text {
-  font-size: 12px;
-  color: #4a5578;
-  font-weight: 500;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.3);
+  font-size: 13px;
+  color: var(--call-text);
+  font-weight: 600;
 }
 .call-titlebar-actions {
   display: flex;
@@ -1274,22 +1329,14 @@ onUnmounted(() => {
   height: 32px;
   background: transparent;
   border: none;
-  color: #6a7a9a;
+  color: var(--call-text-soft);
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 8px;
+  border-radius: 9px;
   transition: all 0.2s ease;
   font-size: 16px;
-}
-.call-titlebar-btn:hover {
-  background: rgba(100, 130, 220, 0.1);
-  color: var(--text-primary);
-}
-.call-titlebar-close:hover {
-  background: #e53935 !important;
-  color: #fff !important;
 }
 
 /* ============================================================
@@ -1300,9 +1347,10 @@ onUnmounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: rgba(255, 255, 255, 0.25);
+  background: var(--call-surface-soft);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--call-border);
   flex-shrink: 0;
 }
 .call-header-btns {
@@ -1313,7 +1361,7 @@ onUnmounted(() => {
 .call-header-btn {
   background: transparent;
   border: none;
-  color: #6a7a9a;
+  color: var(--call-text-soft);
   cursor: pointer;
   font-size: 18px;
   width: 34px;
@@ -1324,20 +1372,15 @@ onUnmounted(() => {
   justify-content: center;
   transition: all 0.2s ease;
 }
-.call-header-btn:hover {
-  background: rgba(100, 130, 220, 0.1);
-  color: var(--text-primary);
-}
 .call-title {
-  color: #3a4a6a;
-  font-size: 15px;
+  color: var(--call-text);
+  font-size: 16px;
   font-weight: 600;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 .call-close-btn {
   background: transparent;
   border: none;
-  color: #6a7a9a;
+  color: var(--call-text-soft);
   cursor: pointer;
   font-size: 18px;
   width: 34px;
@@ -1347,10 +1390,6 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   transition: all 0.2s ease;
-}
-.call-close-btn:hover {
-  background: #e53935;
-  color: #fff;
 }
 
 /* ============================================================
@@ -1387,7 +1426,7 @@ onUnmounted(() => {
   width: 100%;
   flex: 1;
   position: relative;
-  background: rgba(20, 30, 60, 0.12);
+  background: var(--call-video-bg);
   min-height: 300px;
   padding: 10px;
   box-sizing: border-box;
@@ -1451,18 +1490,18 @@ onUnmounted(() => {
 .call-grid-off {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: #000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: #8899bb;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
 }
 .call-grid-off .iconfont {
   font-size: 28px;
-  color: #6677aa;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* Web端宫格 */
@@ -1516,19 +1555,19 @@ onUnmounted(() => {
 .call-web-grid-off {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: #000;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  color: #8899bb;
+  color: rgba(255, 255, 255, 0.85);
   font-size: 12px;
   z-index: 2;
 }
 .call-web-grid-off .iconfont {
   font-size: 28px;
-  color: #6677aa;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* 对方小窗 */
@@ -1616,34 +1655,32 @@ onUnmounted(() => {
 .call-pip-off {
   position: absolute;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: #000;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .call-pip-off .iconfont {
   font-size: 28px;
-  color: #6677aa;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 /* 摄像头占位 */
 .call-cam-placeholder {
   position: absolute;
-  inset: 10px;
+  inset: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: #6677aa;
+  color: rgba(255, 255, 255, 0.82);
   gap: 12px;
-  background: rgba(20, 30, 60, 0.12);
-  border-radius: 12px;
-  backdrop-filter: blur(4px);
+  background: #000;
 }
 .call-cam-placeholder .iconfont {
   font-size: 48px;
-  color: #445577;
+  color: rgba(255, 255, 255, 0.7);
 }
 
 /* ============================================================
@@ -1702,10 +1739,6 @@ onUnmounted(() => {
   backdrop-filter: blur(4px);
   transition: all 0.25s ease;
 }
-.call-top-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-}
 .call-mode-btn {
   width: auto;
   padding: 0 14px;
@@ -1720,31 +1753,38 @@ onUnmounted(() => {
    8. 语音区域
    ============================================================ */
 .call-audio-wrap {
-  padding: 40px 20px;
+  padding: 48px 20px 40px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 16px;
   flex: 1;
-  background: rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(4px);
+  background: var(--call-surface-soft);
+  backdrop-filter: blur(6px);
 }
 .call-audio-avatar {
-  width: 100px;
-  height: 100px;
+  width: 112px;
+  height: 112px;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.06);
+  border: 3px solid var(--call-surface-strong);
+  box-shadow: 0 14px 44px var(--call-shadow);
+  object-fit: cover;
 }
 .call-audio-name {
-  color: #3a4a6a;
-  font-size: 20px;
-  margin: 0;
-  font-weight: 600;
+  color: var(--call-text);
+  font-size: 22px;
+  margin: 6px 0 0;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 .call-audio-status {
-  color: #6677aa;
-  font-size: 14px;
+  color: var(--call-text-soft);
+  font-size: 13px;
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--call-chip-bg);
+  border: 1px solid var(--call-border);
 }
 
 /* ============================================================
@@ -1754,11 +1794,12 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 4px;
-  padding: 10px 12px 14px;
-  background: rgba(255, 255, 255, 0.25);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  gap: 8px;
+  padding: 14px 16px 18px;
+  background: var(--call-surface-soft);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--call-border);
   flex-wrap: wrap;
   position: relative;
   z-index: 10;
@@ -1769,15 +1810,15 @@ onUnmounted(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   background: transparent;
   border: none;
-  color: #5a6a8a;
+  color: var(--call-text);
   cursor: pointer;
-  padding: 4px 8px;
-  min-width: 50px;
+  padding: 6px 8px;
+  min-width: 62px;
   transition: all 0.25s ease;
-  border-radius: 10px;
+  border-radius: 14px;
   position: relative;
 }
 .call-control-wrapper {
@@ -1790,54 +1831,52 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.3);
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--call-control-bg);
+  border: 1px solid var(--call-border);
   transition: all 0.25s ease;
   flex-shrink: 0;
 }
 .call-control-icon .iconfont {
-  font-size: 18px;
-  color: #556688;
+  font-size: 20px;
+  color: var(--call-text);
   line-height: 1;
 }
 .call-control-label {
-  font-size: 9px;
-  color: #6a7a9a;
+  font-size: 11px;
+  color: var(--call-text-soft);
   white-space: nowrap;
   line-height: 1.2;
   display: block;
   text-align: center;
-  max-width: 52px;
+  max-width: 64px;
   overflow: hidden;
   text-overflow: ellipsis;
-  margin-top: 5px;
+  margin-top: 6px;
   font-weight: 500;
 }
 .call-control-btn.muted .call-control-icon {
-  background: rgba(255, 220, 220, 0.3);
+  background: rgba(229, 72, 77, 0.14);
+  border-color: rgba(229, 72, 77, 0.3);
 }
 .call-control-btn.muted .call-control-icon .iconfont {
-  color: #e53935;
+  color: var(--call-danger);
 }
-.call-control-btn:hover .call-control-label {
-  color: #3a4a6a;
-}
-
 .call-control-btn.active .call-control-icon {
-  background: rgba(130, 160, 255, 0.25);
+  background: var(--call-hover);
+  border-color: var(--call-accent);
 }
-.call-control-btn.active .call-control-icon .iconfont {
-  color: #4a7cf7;
-}
+.call-control-btn.active .call-control-icon .iconfont,
 .call-control-btn.active .call-control-label {
-  color: #4a7cf7;
+  color: var(--call-accent);
 }
 
 /* 挂断按钮 */
 .call-hangup-btn .call-control-icon {
-  background: #e53935;
+  background: var(--call-danger);
+  border-color: transparent;
 }
 .call-hangup-btn .call-control-icon .iconfont {
   color: #fff !important;
@@ -1845,15 +1884,11 @@ onUnmounted(() => {
 
 /* 共享屏幕 */
 .call-share-btn .call-control-icon {
-  background: rgba(74, 124, 247, 0.1);
+  background: var(--call-hover);
 }
 .call-share-btn .call-control-icon .iconfont {
   color: #4a7cf7;
 }
-.call-share-btn:hover .call-control-icon {
-  background: rgba(74, 124, 247, 0.2);
-}
-
 /* ============================================================
    10. 设备提示和下拉
    ============================================================ */
@@ -1890,19 +1925,19 @@ onUnmounted(() => {
   max-width: 260px;
   max-height: 300px;
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--call-surface);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-radius: 14px;
+  border-radius: 16px;
   padding: 8px 0;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  border: 1px solid var(--call-border);
+  box-shadow: 0 16px 48px var(--call-shadow);
   z-index: 40;
 }
 .call-device-dropdown-title {
   padding: 6px 16px;
-  font-size: 11px;
-  color: #8899bb;
+  font-size: 12px;
+  color: var(--call-text-soft);
   font-weight: 600;
   letter-spacing: 0.5px;
   display: flex;
@@ -1917,20 +1952,17 @@ onUnmounted(() => {
   align-items: center;
   justify-content: space-between;
   padding: 8px 16px;
-  color: var(--text-primary);
-  font-size: 13px;
+  color: var(--call-text);
+  font-size: 13.5px;
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.call-device-item:hover {
-  background: rgba(180, 200, 240, 0.1);
-}
 .call-device-item.active {
-  background: rgba(74, 124, 247, 0.1);
-  color: #4a7cf7;
+  background: var(--call-hover);
+  color: var(--call-accent);
 }
 .call-device-item .iconfont {
-  color: #4a7cf7;
+  color: var(--call-accent);
   font-size: 14px;
 }
 .call-device-name {
@@ -1942,7 +1974,7 @@ onUnmounted(() => {
 .call-device-divider {
   height: 1px;
   margin: 4px 12px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--call-border);
 }
 
 /* ============================================================
@@ -1950,16 +1982,17 @@ onUnmounted(() => {
    ============================================================ */
 .call-menu-dropdown {
   position: absolute;
-  min-width: 220px;
+  min-width: 240px;
   max-height: 450px;
   overflow-y: auto;
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--call-surface);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-radius: 14px;
-  padding: 6px 0;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  padding: 8px 0;
+  border: 1px solid var(--call-border);
+  box-shadow: 0 16px 48px var(--call-shadow);
+  color: var(--call-text);
   z-index: 100;
   bottom: auto;
   top: auto;
@@ -1970,9 +2003,9 @@ onUnmounted(() => {
   position: absolute;
   width: 12px;
   height: 12px;
-  background: rgba(255, 255, 255, 0.92);
-  border-right: 1px solid rgba(255, 255, 255, 0.3);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+  background: var(--call-surface);
+  border-right: 1px solid var(--call-border);
+  border-bottom: 1px solid var(--call-border);
   transform: rotate(45deg);
   z-index: 101;
 }
@@ -1981,8 +2014,8 @@ onUnmounted(() => {
 }
 .call-menu-section-title {
   padding: 6px 16px;
-  font-size: 11px;
-  color: #8899bb;
+  font-size: 12px;
+  color: var(--call-text-soft);
   font-weight: 600;
   letter-spacing: 0.3px;
   display: flex;
@@ -1996,19 +2029,16 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 16px;
-  color: var(--text-primary);
-  font-size: 13px;
+  padding: 9px 16px;
+  color: var(--call-text);
+  font-size: 13.5px;
   cursor: pointer;
   gap: 12px;
   transition: background 0.15s ease;
 }
-.call-menu-item:hover {
-  background: rgba(180, 200, 240, 0.08);
-}
 .call-menu-item .iconfont {
-  font-size: 14px;
-  color: #6a7a9a;
+  font-size: 15px;
+  color: var(--call-text-soft);
 }
 .call-menu-item span {
   display: flex;
@@ -2022,36 +2052,33 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 7px 16px;
-  color: var(--text-primary);
-  font-size: 13px;
+  padding: 8px 16px;
+  color: var(--call-text);
+  font-size: 13.5px;
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.call-menu-device-item:hover {
-  background: rgba(180, 200, 240, 0.08);
-}
 .call-menu-device-item .call-menu-device-name {
-  color: #8899bb;
-  font-size: 12px;
+  color: var(--call-text-soft);
+  font-size: 12.5px;
   max-width: 100px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .call-menu-device-item .iconfont {
-  font-size: 12px;
-  color: #aabbcc;
+  font-size: 13px;
+  color: var(--call-text-soft);
 }
 .call-menu-divider {
   height: 1px;
   margin: 4px 12px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--call-border);
 }
 .call-switch {
-  width: 36px;
-  height: 20px;
-  background: #d0d8e8;
+  width: 38px;
+  height: 22px;
+  background: var(--call-border);
   border-radius: 10px;
   position: relative;
   flex-shrink: 0;
@@ -2064,15 +2091,16 @@ onUnmounted(() => {
 .call-switch-thumb {
   width: 16px;
   height: 16px;
-  background: var(--dt-panel-solid, var(--card-bg));
+  background: var(--call-surface-strong);
   border-radius: 50%;
   position: absolute;
-  top: 2px;
-  left: 2px;
+  top: 3px;
+  left: 3px;
   transition: all 0.3s ease;
+  box-shadow: 0 1px 3px var(--call-shadow);
 }
 .call-switch.active .call-switch-thumb {
-  left: 18px;
+  left: 19px;
 }
 
 .call-menu-badge {
@@ -2084,10 +2112,6 @@ onUnmounted(() => {
   font-weight: 600;
   box-shadow: 0 2px 8px rgba(139, 92, 246, 0.3);
 }
-.call-menu-new-feature:hover {
-  background: rgba(180, 200, 240, 0.08);
-}
-
 /* ============================================================
    12. 音量面板
    ============================================================ */
@@ -2104,44 +2128,41 @@ onUnmounted(() => {
 }
 .call-volume-panel {
   width: 380px;
-  background: linear-gradient(160deg, #f0f4ff 0%, #e4eaff 100%);
+  background: var(--call-surface);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-radius: 18px;
+  border-radius: 20px;
   overflow: hidden;
-  box-shadow: 0 12px 56px rgba(50, 70, 150, 0.15);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: var(--call-text);
+  box-shadow: 0 16px 56px var(--call-shadow);
+  border: 1px solid var(--call-border);
 }
 .call-volume-panel-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 16px 22px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.2);
+  border-bottom: 1px solid var(--call-border);
+  background: var(--call-surface-soft);
 }
 .call-volume-panel-title {
   font-size: 16px;
   font-weight: 600;
-  color: #3a4a6a;
+  color: var(--call-text);
 }
 .call-volume-panel-close {
   width: 32px;
   height: 32px;
   border: none;
   background: transparent;
-  color: #8899bb;
+  color: var(--call-text-soft);
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
   transition: all 0.2s ease;
-}
-.call-volume-panel-close:hover {
-  background: rgba(180, 200, 240, 0.1);
-  color: var(--text-primary);
 }
 .call-volume-panel-body {
   padding: 22px;
@@ -2154,12 +2175,12 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   font-size: 14px;
-  color: #3a4a6a;
+  color: var(--call-text);
   margin-bottom: 8px;
 }
 .call-volume-device {
   font-size: 12px;
-  color: #8899bb;
+  color: var(--call-text-soft);
 }
 .call-volume-slider-wrap {
   display: flex;
@@ -2167,15 +2188,15 @@ onUnmounted(() => {
   gap: 12px;
 }
 .call-volume-slider-wrap .iconfont {
-  color: #8899bb;
+  color: var(--call-text-soft);
   font-size: 16px;
 }
 .call-volume-slider {
   flex: 1;
-  height: 4px;
+  height: 5px;
   -webkit-appearance: none;
   appearance: none;
-  background: #d0d8e8;
+  background: var(--call-border);
   border-radius: 2px;
   outline: none;
 }
@@ -2199,16 +2220,17 @@ onUnmounted(() => {
 .call-volume-value {
   text-align: right;
   font-size: 13px;
-  color: #6677aa;
+  color: var(--call-text-soft);
   margin-top: 4px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 .call-volume-option {
   display: flex;
   align-items: center;
   gap: 12px;
   padding: 10px 0;
-  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-top: 1px solid var(--call-border);
   flex-wrap: wrap;
 }
 .call-volume-checkbox {
@@ -2217,7 +2239,7 @@ onUnmounted(() => {
   gap: 10px;
   cursor: pointer;
   font-size: 14px;
-  color: #3a4a6a;
+  color: var(--call-text);
 }
 .call-volume-checkbox input[type="checkbox"] {
   display: none;
@@ -2225,14 +2247,14 @@ onUnmounted(() => {
 .call-volume-checkbox-custom {
   width: 18px;
   height: 18px;
-  border: 2px solid #c0c8d8;
+  border: 2px solid var(--call-text-soft);
   border-radius: 5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: all 0.2s ease;
-  background: var(--dt-panel-solid, var(--card-bg));
+  background: var(--call-surface-strong);
   position: relative;
 }
 .call-volume-checkbox input:checked + .call-volume-checkbox-custom {
@@ -2250,7 +2272,42 @@ onUnmounted(() => {
 }
 .call-volume-option-hint {
   font-size: 12px;
-  color: #8899bb;
+  color: var(--call-text-soft);
   margin-left: auto;
+}
+
+/* 小屏：控制项保持单行优先，缩小触控区避免频繁换行 */
+@media (max-width: 560px) {
+  .call-card.is-web {
+    width: 100vw;
+    max-height: 100vh;
+    border-radius: 18px;
+  }
+  .call-header,
+  .call-controls {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .call-controls {
+    gap: 2px;
+  }
+  .call-control-btn {
+    min-width: 54px;
+    padding: 5px 4px;
+  }
+  .call-control-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .call-control-label {
+    font-size: 10px;
+    max-width: 54px;
+  }
+  .call-audio-wrap {
+    padding: 32px 12px 24px;
+  }
+  .call-menu-dropdown {
+    min-width: 210px;
+  }
 }
 </style>

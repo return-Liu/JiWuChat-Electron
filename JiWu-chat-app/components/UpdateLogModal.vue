@@ -105,6 +105,12 @@
               </label>
             </div>
 
+            <!-- 发布日期 -->
+            <div class="field">
+              <label>发布日期</label>
+              <input type="date" v-model="formState.releaseDate" />
+            </div>
+
             <!-- 封面图 -->
             <div class="field">
               <label>封面图（最多6张）</label>
@@ -195,6 +201,15 @@ const platformOptions = [
 const loading = ref(false);
 const coverPreviewUrls = ref<string[]>([]);
 
+const toDateInput = (value?: string | null): string => {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate(),
+  ).padStart(2, "0")}`;
+};
+
 const formState = reactive({
   version: "",
   title: "",
@@ -203,6 +218,7 @@ const formState = reactive({
   updateType: "other",
   tagColor: "#0969da",
   isImportant: false,
+  releaseDate: "",
   coverImage: "", // ✅ 保留这个字段用于存储
   autoGenerateVersion: true,
   versionType: "patch",
@@ -227,6 +243,7 @@ watch(
           updateType: log.updateType || "other",
           tagColor: log.tagColor || "#0969da",
           isImportant: log.isImportant || false,
+          releaseDate: toDateInput(log.releaseDate || log.createdAt),
           coverImage: log.coverImage || "",
           autoGenerateVersion: false,
           versionType: "patch",
@@ -244,6 +261,7 @@ watch(
           updateType: "other",
           tagColor: "#0969da",
           isImportant: false,
+          releaseDate: toDateInput(new Date().toISOString()),
           coverImage: "",
           autoGenerateVersion: true,
           versionType: "patch",
@@ -334,6 +352,7 @@ const handleOk = async () => {
       updateType: formState.updateType,
       tagColor: formState.tagColor,
       isImportant: formState.isImportant,
+      releaseDate: formState.releaseDate || null,
       platform: formState.platform,
       coverImage: coverPreviewUrls.value.join(COVER_SEPARATOR),
     };

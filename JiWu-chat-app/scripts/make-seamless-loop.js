@@ -1,9 +1,8 @@
 /**
- * 用 FFmpeg 把动态壁纸视频处理成「无缝循环」视频。
+ * 用 FFmpeg 把动态壁纸视频转码为体积更小的循环视频。
  *
- * 原理：正放 + 倒放拼接
- *  原视频正放完 → 倒放 → 循环
- *  因为倒放的首帧 = 正放的尾帧，画面完全连续，循环时无跳变。
+ * 原理：只做缩放 / 限帧 / 压码率，不做「正放 + 倒放」拼接；
+ * 播放端 <video loop> 原生循环，避免一来一回的观感与双倍体积。
  *
  * 用法：node scripts/make-seamless-loop.js
  */
@@ -27,8 +26,8 @@ for (const name of videos) {
   const output = path.join(themeDir, name.replace(".mp4", "-loop.mp4"));
   console.log(`\n处理: ${name}`);
 
-  // 正放 + 倒放拼接
-  const filter = "[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1[out]";
+  // 只转码压缩，播放端 <video loop> 原生循环
+  const filter = "scale='min(1280,iw)':-2:flags=bicubic,fps=30";
 
   try {
     console.log("  正在处理...");
@@ -38,10 +37,8 @@ for (const name of videos) {
         "-y",
         "-i",
         input,
-        "-filter_complex",
+        "-vf",
         filter,
-        "-map",
-        "[out]",
         "-an",
         "-c:v",
         "libx264",

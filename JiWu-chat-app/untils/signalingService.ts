@@ -37,14 +37,20 @@ interface SignalingConfig {
  * @description 从环境变量和本地存储读取配置
  */
 const getSignalingConfig = (): SignalingConfig => {
-  const env = process.env || {};
+  const env = import.meta.env || {};
+  const host = env.VITE_WS_HOST || "localhost";
+  const port =
+    typeof localStorage !== "undefined"
+      ? localStorage.getItem("ws-port") || "8081"
+      : "8081";
 
   return {
-    wsUrl: env.VUE_APP_WS_URL || `ws://localhost:${localStorage.getItem("ws-port") || "8081"}`,
-    reconnectMaxAttempts: parseInt(env.VUE_APP_RECONNECT_MAX_ATTEMPTS || "5", 10),
-    reconnectBaseDelay: parseInt(env.VUE_APP_RECONNECT_BASE_DELAY || "1000", 10),
-    maxQueueSize: parseInt(env.VUE_APP_MAX_QUEUE_SIZE || "100", 10),
-    connectionTimeout: parseInt(env.VUE_APP_SIGNALING_TIMEOUT || "10000", 10),
+    wsUrl:
+      env.VITE_SIGNALING_URL || env.VITE_APP_WS_URL || `ws://${host}:${port}`,
+    reconnectMaxAttempts: parseInt(env.VITE_SIGNALING_RECONNECT_MAX || "5", 10),
+    reconnectBaseDelay: parseInt(env.VITE_SIGNALING_RECONNECT_BASE_DELAY || "1000", 10),
+    maxQueueSize: parseInt(env.VITE_SIGNALING_MAX_QUEUE_SIZE || "100", 10),
+    connectionTimeout: parseInt(env.VITE_SIGNALING_TIMEOUT || "10000", 10),
   };
 };
 
@@ -82,7 +88,7 @@ export interface SignalingMessage {
  * @returns {string} 过滤后的安全内容
  * @description 移除 HTML 标签，转义特殊字符
  */
-const sanitizeContent = (content: string): string => {
+export const sanitizeContent = (content: string): string => {
   if (!content) return "";
   return content
     .replace(/[<>]/g, '')

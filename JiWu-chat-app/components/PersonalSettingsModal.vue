@@ -3,8 +3,8 @@
     <transition name="modal-fade">
       <div v-if="visible" class="personal-settings-modal">
         <div class="modal-header">
-          <button class="back-btn" @click="handleClose">
-            <i class="iconfont icon-zuojiantou"></i>
+          <button class="back-btn" @click="handleClose" aria-label="返回">
+            <i class="iconfont icon-arrow-right back-icon"></i>
           </button>
           <h3>群头衔</h3>
           <div class="header-placeholder"></div>
@@ -13,7 +13,10 @@
         <div class="modal-body">
           <!-- 效果预览 -->
           <div class="preview-section">
-            <div class="section-label">效果预览</div>
+            <div class="section-label">
+              <i class="iconfont icon-xiangqingxinxi section-icon"></i>
+              效果预览
+            </div>
             <div class="preview-card">
               <div class="preview-message">
                 <div class="preview-avatar">
@@ -40,7 +43,10 @@
 
           <!-- 选择头衔 -->
           <div class="selection-section">
-            <div class="section-label">选择头衔</div>
+            <div class="section-label">
+              <i class="iconfont icon-huangguan section-icon"></i>
+              选择头衔
+            </div>
 
             <div class="option-card">
               <div class="option-header">
@@ -55,9 +61,7 @@
                     :class="{ active: selectedTitle === title.value }"
                     @click="handleSelectTitle(title.value)"
                   >
-                    <span class="title-badge">
-                      {{ title.label }}
-                    </span>
+                    <span class="title-badge">{{ title.label }}</span>
                   </div>
                 </div>
               </div>
@@ -65,7 +69,9 @@
 
             <!-- 群等级成长详情 -->
             <div class="link-item" @click="detailModalVisible = true">
+              <i class="iconfont icon-zhuanshuhuizhang link-icon"></i>
               <span>群等级成长详情</span>
+              <i class="iconfont icon-arrow-right link-arrow"></i>
             </div>
           </div>
         </div>
@@ -284,7 +290,7 @@ const syncSelectedTitle = () => {
       border-radius: 50%;
       cursor: pointer;
       font-size: 16px;
-      color: #007aff;
+      color: var(--text-primary);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -292,6 +298,12 @@ const syncSelectedTitle = () => {
 
     .back-btn:hover {
       background: var(--bg-tertiary);
+    }
+
+    .back-icon {
+      display: inline-block;
+      transform: rotate(180deg);
+      font-size: 18px;
     }
 
     h3 {
@@ -312,9 +324,18 @@ const syncSelectedTitle = () => {
     padding: 12px;
 
     .section-label {
-      font-size: 12px;
-      color: #8e8e93;
-      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 10px;
+
+      .section-icon {
+        font-size: 16px;
+        color: #409eff;
+      }
     }
 
     .preview-section {
@@ -374,8 +395,8 @@ const syncSelectedTitle = () => {
                 border-radius: 10px;
                 font-size: 11px;
                 font-weight: 500;
-                background: #f0f7ff;
-                color: #007aff;
+                background: rgba(64, 158, 255, 0.12);
+                color: #409eff;
               }
             }
 
@@ -430,39 +451,55 @@ const syncSelectedTitle = () => {
             border-radius: 16px;
             cursor: pointer;
             transition: all 0.2s;
-            border: 1px solid #d0d0d0;
-            background: var(--dt-panel-solid, var(--card-bg));
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-primary);
 
             &:hover {
               background: var(--bg-tertiary);
             }
 
             &.active {
-              border-color: #007aff;
-              background: #f0f7ff;
+              border-color: #409eff;
+              background: rgba(64, 158, 255, 0.12);
             }
 
             .title-badge {
               font-size: 12px;
               font-weight: 500;
-              display: inline-block;
             }
           }
         }
       }
 
       .link-item {
-        color: #007aff;
-        font-size: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--text-primary);
+        font-size: 13px;
         cursor: pointer;
-        padding: 8px 12px;
-        background: var(--dt-panel-solid, var(--card-bg));
-        border-radius: 8px;
-        margin-bottom: 8px;
+        padding: 12px 14px;
+        background: var(--card-bg);
+        border-radius: 10px;
+        margin-top: 12px;
         border: 1px solid var(--border-color);
+        transition: all 0.2s;
+
+        .link-icon {
+          font-size: 18px;
+          color: #409eff;
+        }
+
+        .link-arrow {
+          margin-left: auto;
+          font-size: 14px;
+          color: var(--text-tertiary);
+        }
 
         &:hover {
           background: var(--bg-tertiary);
+          border-color: #409eff;
         }
       }
     }

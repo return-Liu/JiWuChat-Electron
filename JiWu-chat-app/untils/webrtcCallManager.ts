@@ -12,7 +12,12 @@
  * 5. 内容过滤 - 防止 XSS 攻击
  */
 import SimplePeer from "simple-peer";
-import { getSignalingService, type SignalingMessage } from "./signalingService";
+import {
+  addGlobalSignalingListener,
+  getSignalingService,
+  sanitizeContent,
+  type SignalingMessage,
+} from "./signalingService";
 import { message } from "ant-design-vue";
 import { getTurnServers } from "../constants/call.config";
 
@@ -48,6 +53,19 @@ export enum SignalingMessageType {
   CALL_ANSWERED = "call_answered",
   ICE_CANDIDATE = "ice_candidate",
   END_CALL = "end_call",
+}
+
+export type SignalPayload = Parameters<SimplePeer.Instance["signal"]>[0];
+
+export interface OutgoingSignalMessage {
+  type: SignalingMessageType;
+  signal?: SignalPayload;
+  callerName?: string;
+}
+
+export interface IncomingSignalMessage {
+  type: SignalingMessageType;
+  signal?: SignalPayload;
 }
 
 /**
@@ -150,41 +168,25 @@ interface CallConfig {
  * @description 支持从 .env 文件读取配置，也支持从 localStorage 读取 TURN 服务器配置
  */
 const getConfig = (): CallConfig => {
-  const env = process.env || {};
+  const env = import.meta.env || {};
 
   return {
-    stunServers: (env.VUE_APP_STUN_SERVERS || "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun.qq.com:3478")
+    stunServers: (env.VITE_STUN_SERVERS || "stun:stun.l.google.com:19302,stun:stun1.l.google.com:19302,stun:stun.qq.com:3478")
       .split(",")
       .filter(Boolean)
-      .map(url => url.trim()),
+      .map((url: string) => url.trim()),
 
     turnServers: getTurnServers(),
 
-    iceCandidatePoolSize: parseInt(env.VUE_APP_ICE_CANDIDATE_POOL_SIZE || "10", 10),
-    bundlePolicy: (env.VUE_APP_BUNDLE_POLICY as RTCBundlePolicy) || "max-bundle",
-    rtcpMuxPolicy: (env.VUE_APP_RTCP_MUX_POLICY as RTCRtcpMuxPolicy) || "require",
-    sdpSemantics: (env.VUE_APP_SDP_SEMANTICS as SdpSemantics) || "unified-plan",
-    iceTransportPolicy: (env.VUE_APP_ICE_TRANSPORT_POLICY as RTCIceTransportPolicy) || "all",
-    maxQueueSize: parseInt(env.VUE_APP_MAX_QUEUE_SIZE || "100", 10),
-    statsInterval: parseInt(env.VUE_APP_STATS_INTERVAL || "2000", 10),
-    connectionTimeout: parseInt(env.VUE_APP_CONNECTION_TIMEOUT || "60000", 10),
+    iceCandidatePoolSize: parseInt(env.VITE_ICE_CANDIDATE_POOL_SIZE || "10", 10),
+    bundlePolicy: (env.VITE_BUNDLE_POLICY as RTCBundlePolicy) || "max-bundle",
+    rtcpMuxPolicy: (env.VITE_RTCP_MUX_POLICY as RTCRtcpMuxPolicy) || "require",
+    sdpSemantics: (env.VITE_SDP_SEMANTICS as SdpSemantics) || "unified-plan",
+    iceTransportPolicy: (env.VITE_ICE_TRANSPORT_POLICY as RTCIceTransportPolicy) || "all",
+    maxQueueSize: parseInt(env.VITE_CALL_MAX_QUEUE_SIZE || "100", 10),
+    statsInterval: parseInt(env.VITE_CALL_STATS_INTERVAL || "2000", 10),
+    connectionTimeout: parseInt(env.VITE_CALL_CONNECTION_TIMEOUT || "60000", 10),
   };
-};
-
-/**
- * 过滤危险内容，防止 XSS 攻击
- * @param {string} content - 需要过滤的内容
- * @returns {string} 过滤后的安全内容
- * @description 移除 HTML 标签，转义特殊字符
- */
-const sanitizeContent = (content: string): string => {
-  if (!content) return "";
-  // 移除 HTML 标签
-  return content
-    .replace(/[<>]/g, '')
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
 };
 
 /**
@@ -255,8 +257,9 @@ export class WebRTCCallManager {
   private statsInterval: number | null = null;           // 统计定时器
   private config: CallConfig;                            // 配置
   private isCleaningUp = false;                          // 是否正在清理
-  private messageQueue: any[] = [];                      // 消息队列
   private connectionTimeoutId: ReturnType<typeof setTimeout> | null = null; // 连接超时定时器
+  private unsubscribeSignaling: (() => void) | null = null; // 信令监听注销函数
+  private destroyed = false;
 
   /**
    * 构造函数
@@ -265,6 +268,7 @@ export class WebRTCCallManager {
   constructor(options: CallManagerOptions) {
     this.options = options;
     this.config = getConfig();
+    this.setupSignalingListener();
   }
 
   /**
@@ -302,13 +306,14 @@ export class WebRTCCallManager {
    * @private
    */
   private getRTCConfig(): RTCConfiguration & { sdpSemantics?: SdpSemantics } {
+    const extra = this.options.rtcConfig;
     return {
-      iceServers: this.getIceServers(),
-      iceCandidatePoolSize: this.config.iceCandidatePoolSize,
-      bundlePolicy: this.config.bundlePolicy,
-      rtcpMuxPolicy: this.config.rtcpMuxPolicy,
+      iceServers: extra?.iceServers?.length ? extra.iceServers : this.getIceServers(),
+      iceCandidatePoolSize: extra?.iceCandidatePoolSize ?? this.config.iceCandidatePoolSize,
+      bundlePolicy: extra?.bundlePolicy ?? this.config.bundlePolicy,
+      rtcpMuxPolicy: extra?.rtcpMuxPolicy ?? this.config.rtcpMuxPolicy,
       sdpSemantics: this.config.sdpSemantics,
-      iceTransportPolicy: this.config.iceTransportPolicy,
+      iceTransportPolicy: extra?.iceTransportPolicy ?? this.config.iceTransportPolicy,
     };
   }
 
@@ -345,87 +350,36 @@ export class WebRTCCallManager {
    * @returns {Promise<void>}
    * @throws {Error} 如果正在清理或本地流未初始化
    */
-  async startCall(): Promise<void> {
-    if (this.isCleaningUp) {
-      throw new Error("通话正在清理中，请稍后重试");
-    }
-
-    if (!this.localStream) {
-      throw new Error("本地流未初始化");
-    }
-
-    this.isInitiator = true;
-    this.createPeer();
-  }
-
   /**
-   * 创建 Offer 并返回 SDP
-   * @returns {Promise<any>} SDP Offer 对象
-   * @description 先创建 Peer 生成 offer，拿到 SDP 后返回
-   * 用于在 call_invite 消息中携带
+   * 创建 Offer 并返回 SDP（主叫方唯一入口）
    */
-  async createOffer(): Promise<any> {
-    if (this.isCleaningUp) {
-      throw new Error("通话正在清理中，请稍后重试");
+  async createOffer(): Promise<SignalPayload> {
+    if (this.isCleaningUp || !this.localStream) {
+      throw new Error("本地流未初始化或正在清理中");
     }
 
-    if (!this.localStream) {
-      throw new Error("本地流未初始化");
-    }
-
-    this.isInitiator = true;
+    this.destroyPeer();
+    this.stopStatsMonitoring();
 
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const timeout = window.setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error("生成通话邀请超时"));
+        }
+      }, this.options.timeoutDuration || this.config.connectionTimeout);
+
       try {
-        this.peer = new SimplePeer({
-          initiator: true,
-          stream: this.localStream!,
-          trickle: true,
-          config: this.getRTCConfig(),
-        }) as SimplePeerWithPC;
-
-        const timeoutDuration = this.options.timeoutDuration || this.config.connectionTimeout;
-        this.connectionTimeoutId = setTimeout(() => {
-          if (this.peer && !this.peer.connected) {
-            this.handlePeerError(new Error('连接超时，对方可能不在线'));
-          }
-        }, timeoutDuration);
-
-        let offerResolved = false;
-
-        this.peer.on("signal", (data: any) => {
-          if (!offerResolved && data.type === "offer") {
-            offerResolved = true;
-            resolve(data);
-            return;
-          }
-          let type = SignalingMessageType.ICE_CANDIDATE;
-          if (data.type === "answer") {
-            type = SignalingMessageType.CALL_ANSWER;
-          }
-          this.sendSignalingMessage({ type, signal: data });
+        this.createPeer(true, (sdp: SignalPayload) => {
+          if (settled) return;
+          settled = true;
+          window.clearTimeout(timeout);
+          resolve(sdp);
         });
-
-        this.peer.on("stream", (s: MediaStream) => {
-          this.options.onRemoteStream(s);
-        });
-
-        this.peer.on("connect", () => {
-          this.options.onStatusChange(CallStatus.CONNECTED);
-          this.startStatsMonitoring();
-        });
-
-        this.peer.on("close", () => {
-          this.stopStatsMonitoring();
-          this.options.onStatusChange(CallStatus.ENDED);
-        });
-
-        this.peer.on("error", (e: Error) => {
-          this.handlePeerError(e);
-        });
-
-        this.setupSignalingListener();
       } catch (error) {
+        settled = true;
+        window.clearTimeout(timeout);
         reject(error);
       }
     });
@@ -433,76 +387,64 @@ export class WebRTCCallManager {
 
   /**
    * 接收通话（被叫方）
-   * @param {any} sdp - 对方发送的 SDP Offer
-   * @returns {Promise<void>}
-   * @description 被叫方收到邀请后调用，传入对方 SDP
    */
-  async receiveCall(sdp: any): Promise<void> {
-    if (this.isCleaningUp) {
-      throw new Error("通话正在清理中，请稍后重试");
+  async receiveCall(sdp: SignalPayload): Promise<void> {
+    if (this.isCleaningUp || !this.localStream) {
+      throw new Error("本地流未初始化或正在清理中");
     }
 
-    if (!this.localStream) {
-      throw new Error("本地流未初始化");
-    }
-
-    console.log('被叫方开始接收通话');
-    this.isInitiator = false;
-    this.createPeer();
-    this.peer?.signal(sdp);
+    this.destroyPeer();
+    const peer = this.createPeer(false);
+    peer.signal(sdp);
   }
 
   /**
-   * 接收 Answer（主叫方）
-   * @param {any} sdp - 对方发送的 SDP Answer
-   * @returns {Promise<void>}
-   * @description 主叫方收到对方的 Answer 后调用
+   * 创建唯一 Peer 实例，重复调用会先销毁旧实例
    */
-  async receiveAnswer(sdp: any): Promise<void> {
-    if (this.isCleaningUp) {
-      throw new Error("通话正在清理中，请稍后重试");
-    }
+  private createPeer(
+    initiator: boolean,
+    onOffer?: (sdp: SignalPayload) => void,
+  ): SimplePeerWithPC {
+    const peer = new SimplePeer({
+      initiator,
+      stream: this.localStream!,
+      trickle: true,
+      config: this.getRTCConfig(),
+    }) as SimplePeerWithPC;
+    this.peer = peer;
+    this.isInitiator = initiator;
 
-    if (!this.localStream) {
-      throw new Error("本地流未初始化");
-    }
+    this.clearConnectionTimeout();
+    this.connectionTimeoutId = setTimeout(() => {
+      if (this.peer === peer && !peer.connected) {
+        this.handlePeerError(new Error('连接超时，对方可能不在线'));
+      }
+    }, this.options.timeoutDuration || this.config.connectionTimeout);
 
-    console.log('主叫方收到 Answer');
-    this.isInitiator = true;
-    this.createPeer();
-    this.peer?.signal(sdp);
+    this.setupPeerEvents(peer, onOffer);
+    return peer;
   }
 
   /**
-   * 创建 Peer 实例
-   * @private
-   * @description 创建 Simple-Peer 实例并设置所有事件监听
+   * 销毁当前 Peer（不触发对外 ENDED 状态）
    */
-  private createPeer(): void {
-    if (this.isCleaningUp) {
-      console.warn('正在清理中，无法创建 Peer');
-      return;
+  private destroyPeer(): void {
+    this.clearConnectionTimeout();
+    const peer = this.peer;
+    this.peer = null;
+    if (peer) {
+      try {
+        peer.destroy();
+      } catch {
+        // 忽略销毁错误
+      }
     }
+  }
 
-    try {
-      this.peer = new SimplePeer({
-        initiator: this.isInitiator,
-        stream: this.localStream!,
-        trickle: true,
-        config: this.getRTCConfig(),
-      }) as SimplePeerWithPC;
-
-      const timeoutDuration = this.options.timeoutDuration || this.config.connectionTimeout;
-      this.connectionTimeoutId = setTimeout(() => {
-        if (this.peer && !this.peer.connected) {
-          this.handlePeerError(new Error('连接超时，对方可能不在线'));
-        }
-      }, timeoutDuration);
-
-      this.setupPeerEvents();
-      this.setupSignalingListener();
-    } catch (error) {
-      this.handlePeerError(error);
+  private clearConnectionTimeout(): void {
+    if (this.connectionTimeoutId) {
+      clearTimeout(this.connectionTimeoutId);
+      this.connectionTimeoutId = null;
     }
   }
 
@@ -511,63 +453,67 @@ export class WebRTCCallManager {
    * @private
    * @description 监听连接状态、流、信令等事件
    */
-  private setupPeerEvents(): void {
-    if (!this.peer) return;
+  private setupPeerEvents(
+    peer: SimplePeerWithPC,
+    onOffer?: (sdp: SignalPayload) => void,
+  ): void {
+    const isCurrent = () => this.peer === peer && !this.isCleaningUp;
+    const pc = peer._pc;
 
-    const pc = this.peer._pc;
     if (pc) {
-      // 监听 ICE 连接状态变化
       pc.addEventListener('iceconnectionstatechange', () => {
+        if (!isCurrent()) return;
         if (pc.iceConnectionState === 'failed') {
           this.handlePeerError(new Error('ICE 连接失败，请检查网络环境'));
         }
       });
 
-      // 监听连接状态变化
       pc.addEventListener('connectionstatechange', () => {
+        if (!isCurrent()) return;
         if (pc.connectionState === 'connected') {
-          if (this.connectionTimeoutId) {
-            clearTimeout(this.connectionTimeoutId);
-            this.connectionTimeoutId = null;
-          }
+          this.clearConnectionTimeout();
         } else if (pc.connectionState === 'failed') {
           this.handlePeerError(new Error('WebRTC 连接失败'));
         }
       });
     }
 
-    // SimplePeer 信令事件
-    this.peer.on("signal", (data: any) => {
+    peer.on("signal", (rawData: SignalPayload) => {
+      if (!isCurrent() || typeof rawData === "string") return;
+      const data = rawData as SignalPayload & { type?: string };
+      if (data.type === "offer" && onOffer) {
+        onOffer(data);
+        return;
+      }
       let type = SignalingMessageType.ICE_CANDIDATE;
       if (data.type === "offer") {
         type = SignalingMessageType.CALL_OFFER;
       } else if (data.type === "answer") {
         type = SignalingMessageType.CALL_ANSWER;
       }
-
       this.sendSignalingMessage({ type, signal: data });
     });
 
-    // 远程流接收事件
-    this.peer.on("stream", (s: MediaStream) => {
-      this.options.onRemoteStream(s);
+    peer.on("stream", (s: MediaStream) => {
+      if (isCurrent()) this.options.onRemoteStream(s);
     });
 
-    // 连接建立事件
-    this.peer.on("connect", () => {
+    peer.on("connect", () => {
+      if (!isCurrent()) return;
+      this.clearConnectionTimeout();
       this.options.onStatusChange(CallStatus.CONNECTED);
       this.startStatsMonitoring();
     });
 
-    // 连接关闭事件
-    this.peer.on("close", () => {
+    peer.on("close", () => {
+      if (!isCurrent()) return;
+      this.clearConnectionTimeout();
       this.stopStatsMonitoring();
       this.options.onStatusChange(CallStatus.ENDED);
     });
 
-    // 错误事件
-    this.peer.on("error", (e: Error) => {
-      this.handlePeerError(e);
+    peer.on("error", (e: Error) => {
+      if (isCurrent()) this.handlePeerError(e);
     });
   }
 
@@ -595,8 +541,12 @@ export class WebRTCCallManager {
    * @description 监听来自信令服务的消息
    */
   private setupSignalingListener(): void {
-    this.signaling.onMessage(async (msg: SignalingMessage) => {
-      if (msg.from !== this.options.contactId) {
+    this.unsubscribeSignaling?.();
+    this.unsubscribeSignaling = addGlobalSignalingListener(async (msg: SignalingMessage) => {
+      if (
+        String(msg.to) !== String(this.options.userId) ||
+        String(msg.from) !== String(this.options.contactId)
+      ) {
         return;
       }
 
@@ -617,7 +567,7 @@ export class WebRTCCallManager {
    * @private
    * @description 根据消息类型处理不同的信令
    */
-  private async handleSignalingMessage(data: any): Promise<void> {
+  private async handleSignalingMessage(data: IncomingSignalMessage): Promise<void> {
     if (!this.peer) {
       return;
     }
@@ -626,16 +576,17 @@ export class WebRTCCallManager {
       return;
     }
 
+    const signal = data.signal;
     switch (data.type) {
       case SignalingMessageType.CALL_OFFER:
-        if (!this.isInitiator) {
-          this.peer.signal(data.signal);
+        if (!this.isInitiator && signal) {
+          this.peer.signal(signal);
         }
         break;
 
       case SignalingMessageType.CALL_ANSWER:
-        if (this.isInitiator) {
-          this.peer.signal(data.signal);
+        if (this.isInitiator && signal) {
+          this.peer.signal(signal);
         }
         break;
 
@@ -644,7 +595,7 @@ export class WebRTCCallManager {
 
       case SignalingMessageType.ICE_CANDIDATE:
         try {
-          this.peer.signal(data.signal);
+          if (signal) this.peer.signal(signal);
         } catch (error) {
           // ICE 候选处理失败，不中断通话
         }
@@ -662,7 +613,7 @@ export class WebRTCCallManager {
    * @private
    * @description 对消息进行过滤和封装后发送
    */
-  private sendSignalingMessage(message: any): void {
+  private sendSignalingMessage(message: OutgoingSignalMessage): void {
     try {
       const sanitizedData = {
         ...message,
@@ -691,14 +642,8 @@ export class WebRTCCallManager {
       }
 
       this.signaling.send(signalingMessage);
-      console.log('发送信令:', message.type);
     } catch (error) {
       console.error('发送信令消息失败:', error);
-      if (this.messageQueue.length < this.config.maxQueueSize) {
-        this.messageQueue.push(message);
-      } else {
-        console.warn('消息队列已满，丢弃消息');
-      }
     }
   }
 
@@ -884,43 +829,7 @@ export class WebRTCCallManager {
    * @description 支持切换摄像头或切换到屏幕共享
    */
   replaceVideoTrack(newTrack: MediaStreamTrack | null): void {
-    if (!this.peer || !this.localStream) {
-      console.warn("通话未建立，无法切换视频");
-      return;
-    }
-
-    const oldTrack = this.localStream.getVideoTracks()[0];
-    if (oldTrack) {
-      this.localStream.removeTrack(oldTrack);
-      oldTrack.stop();
-
-      try {
-        const pc = this.peer._pc;
-        const sender = pc?.getSenders?.()?.find(
-          (s: RTCRtpSender) => s.track?.kind === "video",
-        );
-        if (sender && newTrack) {
-          sender.replaceTrack(newTrack);
-        } else if (sender && !newTrack) {
-          sender.replaceTrack(null);
-        }
-      } catch (e) {
-        try {
-          if (oldTrack) {
-            this.peer?.removeTrack(oldTrack, this.localStream!);
-          }
-          if (newTrack) {
-            this.peer?.addTrack(newTrack, this.localStream!);
-          }
-        } catch (error) {
-          console.error("切换视频失败:", error);
-        }
-      }
-    }
-
-    if (newTrack) {
-      this.localStream.addTrack(newTrack);
-    }
+    this.replaceTrackOfKind("video", newTrack);
   }
 
   /**
@@ -928,42 +837,42 @@ export class WebRTCCallManager {
    * @param {MediaStreamTrack | null} newTrack - 新的音频轨道
    */
   replaceAudioTrack(newTrack: MediaStreamTrack | null): void {
+    this.replaceTrackOfKind("audio", newTrack);
+  }
+
+  /**
+   * 统一轨道替换：先切换 Sender，再停止旧轨道，避免回退路径操作已停止轨道
+   */
+  private replaceTrackOfKind(kind: "audio" | "video", newTrack: MediaStreamTrack | null): void {
     if (!this.peer || !this.localStream) {
-      console.warn("通话未建立，无法切换音频");
+      console.warn(`通话未建立，无法切换${kind === "video" ? "视频" : "音频"}`);
       return;
     }
 
-    const oldTrack = this.localStream.getAudioTracks()[0];
-    if (oldTrack) {
-      this.localStream.removeTrack(oldTrack);
-      oldTrack.stop();
+    const localStream = this.localStream;
+    const oldTrack = kind === "video"
+      ? localStream.getVideoTracks()[0]
+      : localStream.getAudioTracks()[0];
+    const sender = this.peer._pc?.getSenders?.().find(
+      (s: RTCRtpSender) => s.track?.kind === kind,
+    );
 
-      try {
-        const pc = this.peer._pc;
-        const sender = pc?.getSenders?.()?.find(
-          (s: RTCRtpSender) => s.track?.kind === "audio",
-        );
-        if (sender && newTrack) {
-          sender.replaceTrack(newTrack);
-        } else if (sender && !newTrack) {
-          sender.replaceTrack(null);
-        }
-      } catch (e) {
-        try {
-          if (oldTrack) {
-            this.peer?.removeTrack(oldTrack, this.localStream!);
-          }
-          if (newTrack) {
-            this.peer?.addTrack(newTrack, this.localStream!);
-          }
-        } catch (error) {
-          console.error("切换音频失败:", error);
-        }
-      }
+    if (sender) {
+      void sender.replaceTrack(newTrack).catch((error) => {
+        console.error(`切换${kind}轨道失败:`, error);
+      });
+    } else if (newTrack) {
+      this.peer.addTrack(newTrack, localStream);
+    } else if (oldTrack) {
+      this.peer.removeTrack(oldTrack, localStream);
     }
 
-    if (newTrack) {
-      this.localStream.addTrack(newTrack);
+    if (oldTrack) {
+      localStream.removeTrack(oldTrack);
+      oldTrack.stop();
+    }
+    if (newTrack && !localStream.getTracks().includes(newTrack)) {
+      localStream.addTrack(newTrack);
     }
   }
 
@@ -1024,16 +933,26 @@ export class WebRTCCallManager {
     }
 
     try {
-      this.screenStream.getTracks().forEach((track) => {
-        track.stop();
-        if (this.peer) {
-          track.enabled = false;
+      const screenStream = this.screenStream;
+      const pc = this.peer?._pc;
+      screenStream.getTracks().forEach((track) => {
+        const sender = pc
+          ?.getSenders?.()
+          .find((s: RTCRtpSender) => s.track?.id === track.id);
+        if (sender) {
+          void sender.replaceTrack(null).catch(() => undefined);
+        } else {
+          try {
+            this.peer?.removeTrack(track, screenStream);
+          } catch {
+            // 忽略移除失败
+          }
         }
+        track.stop();
       });
 
       this.screenStream = null;
       this.isSharingScreen = false;
-      console.log("屏幕共享已停止");
     } catch (error) {
       console.error("停止屏幕共享失败:", error);
     }
@@ -1049,11 +968,9 @@ export class WebRTCCallManager {
     this.isCleaningUp = true;
 
     try {
-      if (this.connectionTimeoutId) {
-        clearTimeout(this.connectionTimeoutId);
-        this.connectionTimeoutId = null;
-      }
-
+      this.unsubscribeSignaling?.();
+      this.unsubscribeSignaling = null;
+      this.destroyPeer();
       this.stopStatsMonitoring();
 
       this.cleanupStream(this.localStream);
@@ -1063,16 +980,6 @@ export class WebRTCCallManager {
       this.screenStream = null;
       this.isSharingScreen = false;
 
-      if (this.peer) {
-        try {
-          this.peer.destroy();
-        } catch (e) {
-          // 忽略销毁错误
-        }
-        this.peer = null;
-      }
-
-      this.messageQueue = [];
       this.options.onStatusChange(CallStatus.ENDED);
     } finally {
       this.isCleaningUp = false;
@@ -1108,7 +1015,8 @@ export class WebRTCCallManager {
    * @description 彻底清理所有资源
    */
   destroy(): void {
-    this.stopStatsMonitoring();
+    if (this.destroyed) return;
+    this.destroyed = true;
     this.endCall();
   }
 }

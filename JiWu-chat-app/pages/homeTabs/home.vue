@@ -14,45 +14,74 @@
 
           <div class="download-section">
             <div class="download-actions">
-              <!-- 下载按钮组 -->
-              <div class="download-btn-group">
-                <button
-                  class="download-btn"
-                  @click="handleDownload"
-                  :title="currentDownload.tooltip"
-                >
-                  <windows-outlined class="btn-icon" />
-                  <span class="btn-label">{{ currentDownload.label }}</span>
-                </button>
+              <!-- 下载按钮组 + 版本面板 -->
+              <div ref="downloadWrapRef" class="download-wrap">
+                <div class="download-btn-group">
+                  <button
+                    class="download-btn"
+                    @click="handleDownload"
+                    :title="currentDownload.tooltip"
+                  >
+                    <download-outlined class="btn-icon" />
+                    <span class="btn-label">下载 {{ currentDownload.label }} 版</span>
+                  </button>
 
-                <!-- 分割线 -->
-                <div class="download-btn-divider"></div>
+                  <!-- 分割线 -->
+                  <div class="download-btn-divider"></div>
 
-                <a-dropdown
-                  v-model:open="showPlatformList"
-                  :trigger="['click']"
-                  placement="bottomRight"
-                >
-                  <div class="download-btn-arrow">
+                  <button
+                    class="download-btn-arrow"
+                    :class="{ 'is-open': showPlatformList }"
+                    aria-label="选择其他版本"
+                    @click="showPlatformList = !showPlatformList"
+                  >
                     <down-outlined
                       class="arrow-icon"
                       :class="{ 'arrow-rotated': showPlatformList }"
                     />
+                  </button>
+                </div>
+
+                <transition name="platform-pop">
+                  <div v-if="showPlatformList" class="platform-panel">
+                    <div class="platform-grid">
+                      <div v-for="group in platformGroups" :key="group.os" class="platform-group">
+                        <div class="platform-group-title">
+                          <windows-outlined v-if="group.os === 'windows'" />
+                          <apple-outlined v-else-if="group.os === 'mac'" />
+                          <svg v-else class="linux-svg" viewBox="0 0 24 24" aria-hidden="true">
+                            <path
+                              fill="currentColor"
+                              d="M12 1.8c-2.2 0-3.9 1.9-3.9 4.3v3.2c-.6 1.1-1.6 2.9-2.3 4.7-.4 1-.7 2-.7 2.7 0 1 .4 1.6 1.2 1.8.5.1 1-.1 1.6-.3.6 1 1.4 1.8 2.4 2.3l-.6 1.5h4.6l-.6-1.5c1-.5 1.8-1.3 2.4-2.3.6.2 1.1.4 1.6.3.8-.2 1.2-.8 1.2-1.8 0-.7-.3-1.7-.7-2.7-.7-1.8-1.7-3.6-2.3-4.7V6.1c0-2.4-1.7-4.3-3.9-4.3Zm-1.5 3.4c.5 0 .9.5.9 1.1s-.4 1.1-.9 1.1-.9-.5-.9-1.1.4-1.1.9-1.1Zm3 0c.5 0 .9.5.9 1.1s-.4 1.1-.9 1.1-.9-.5-.9-1.1.4-1.1.9-1.1ZM12 8c.9 0 1.6.6 1.6 1.3 0 .5-.4.9-.9 1.1l-.7.4-.7-.4c-.5-.2-.9-.6-.9-1.1C10.4 8.6 11.1 8 12 8Z"
+                            />
+                          </svg>
+                          <span>{{ group.title }}</span>
+                        </div>
+
+                        <button
+                          v-for="platform in group.items"
+                          :key="platform.key"
+                          class="platform-option"
+                          :title="platform.filename"
+                          @click="downloadPlatform(platform)"
+                        >
+                          {{ platform.label }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <button class="platform-footer" @click="openAllReleases">
+                      <span>v{{ appVersion }} · 下载极物聊天</span>
+                      <arrow-right-outlined />
+                    </button>
                   </div>
-                  <template #overlay>
-                    <a-menu @click="handleMenuClick">
-                      <a-menu-item v-for="platform in otherPlatforms" :key="platform.key">
-                        {{ platform.filename || platform.label }}
-                      </a-menu-item>
-                    </a-menu>
-                  </template>
-                </a-dropdown>
+                </transition>
               </div>
 
-              <!-- Web 体验 -->
+              <!-- 在线体验 -->
               <div class="web-badge" @click="openWebLogin">
                 <chrome-outlined class="btn-icon" />
-                <span>Web体验</span>
+                <span>在线体验</span>
               </div>
             </div>
           </div>
@@ -62,6 +91,7 @@
       <section class="features-section" id="features">
         <div class="section-header">
           <h3 class="section-title">核心功能</h3>
+          <p class="section-desc">从即时通讯到协同办公，开箱即用的多端能力</p>
         </div>
         <div class="features-grid">
           <div
@@ -89,15 +119,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import {
-  Dropdown as ADropdown,
-  Menu as AMenu,
-  MenuItem as AMenuItem,
   ConfigProvider as AConfigProvider,
   theme,
 } from "ant-design-vue";
-import { WindowsOutlined, ChromeOutlined, DownOutlined } from "@ant-design/icons-vue";
+import {
+  WindowsOutlined,
+  AppleOutlined,
+  ChromeOutlined,
+  DownloadOutlined,
+  DownOutlined,
+  ArrowRightOutlined,
+} from "@ant-design/icons-vue";
 import {
   COLOR_SCHEMES,
   FEATURE_ICONS,
@@ -123,53 +157,98 @@ const antdTheme = computed(() => ({
 /* --------------------------------------------------------------------------
  * 下载 / 平台切换
  * ------------------------------------------------------------------------ */
-const showPlatformList = ref<boolean>(false);
-
 const runtimeConfig = useRuntimeConfig();
-const VERSION = `v${runtimeConfig.public.appVersion}`;
+const appVersion = runtimeConfig.public.appVersion;
+const VERSION = `v${appVersion}`;
 const GITHUB_REPO_URL = "https://github.com/return-Liu/JiWuChat-Electron";
+
+const showPlatformList = ref<boolean>(false);
+const downloadWrapRef = ref<HTMLElement | null>(null);
 
 function buildDownloadUrl(filename: string): string {
   return `${GITHUB_REPO_URL}/releases/download/${VERSION}/${filename}`;
 }
 
-function buildFileName(suffix: string): string {
-  const version = runtimeConfig.public.appVersion;
-  return `JiwuChat_${version}${suffix}-setup.exe`;
+/** 按 electron-builder 的 artifactName 规则生成安装包文件名 */
+function buildFileName(arch: string, ext: string, isSetup = false): string {
+  const base = `JiwuChat_${appVersion}_${arch}`;
+  return isSetup ? `${base}-setup.${ext}` : `${base}.${ext}`;
 }
 
-const defaultFileName = buildFileName("_x64");
-const currentDownload: DownloadPlatform = {
-  key: "default",
-  label: "Windows",
-  filename: defaultFileName,
-  tooltip: buildDownloadUrl(defaultFileName),
-  downloadUrl: buildDownloadUrl(defaultFileName),
-  arch: "x64",
-};
+function toPlatform(label: string, filename: string): DownloadPlatform {
+  return {
+    key: filename,
+    label,
+    filename,
+    tooltip: buildDownloadUrl(filename),
+    downloadUrl: buildDownloadUrl(filename),
+  };
+}
 
-const otherPlatforms: DownloadPlatform[] = [
+interface PlatformGroup {
+  os: "windows" | "mac" | "linux";
+  title: string;
+  items: DownloadPlatform[];
+}
+
+/** 主按钮默认下载 Windows x64 安装程序 */
+const currentDownload: DownloadPlatform = toPlatform(
+  "Windows",
+  buildFileName("x64", "exe", true),
+);
+
+const platformGroups: PlatformGroup[] = [
   {
-    key: "default",
-    label: "Windows",
-    filename: buildFileName("_x64"),
-    tooltip: buildDownloadUrl(buildFileName("_x64")),
-    downloadUrl: buildDownloadUrl(buildFileName("_x64")),
-    arch: "x64",
+    os: "windows",
+    title: "Windows",
+    items: [toPlatform("安装程序", buildFileName("x64", "exe", true))],
+  },
+  {
+    os: "mac",
+    title: "macOS",
+    items: [
+      toPlatform("Apple 芯片", buildFileName("arm64", "dmg")),
+      toPlatform("Intel 芯片", buildFileName("x64", "dmg")),
+    ],
+  },
+  {
+    os: "linux",
+    title: "Linux",
+    items: [
+      toPlatform("AppImage", buildFileName("x64", "AppImage")),
+      toPlatform("Debian / Ubuntu", buildFileName("x64", "deb")),
+      toPlatform("Fedora / RHEL", buildFileName("x64", "rpm")),
+    ],
   },
 ];
 
-function handleDownload(): void {
-  const url = currentDownload.downloadUrl;
-  if (url && url !== "#") window.open(url, "_blank");
+function openDownloadUrl(url: string): void {
+  if (!url || url === "#") return;
+  window.open(url, "_blank");
+  showPlatformList.value = false;
 }
 
-function handleMenuClick({ key }: { key: string | number }): void {
-  const platform = otherPlatforms.find((p) => p.key === key);
-  if (!platform) return;
-  const url = platform.downloadUrl;
-  if (url && url !== "#") window.open(url, "_blank");
+function handleDownload(): void {
+  openDownloadUrl(currentDownload.downloadUrl);
 }
+
+function downloadPlatform(platform: DownloadPlatform): void {
+  openDownloadUrl(platform.downloadUrl);
+}
+
+function openAllReleases(): void {
+  openDownloadUrl(`${GITHUB_REPO_URL}/releases/latest`);
+}
+
+function handleClickOutside(event: MouseEvent): void {
+  if (!showPlatformList.value) return;
+  if (!downloadWrapRef.value?.contains(event.target as Node)) {
+    showPlatformList.value = false;
+  }
+}
+
+onMounted(() => document.addEventListener("click", handleClickOutside));
+onBeforeUnmount(() => document.removeEventListener("click", handleClickOutside));
 
 function openWebLogin(): void {
   if (typeof window === "undefined") return;
@@ -210,42 +289,48 @@ function openWebLogin(): void {
  * ======================================================================== */
 .brand-header {
   text-align: center;
-  padding: 50px 0 60px;
+  padding: 28px 0 20px;
 }
 
 .brand-title {
   margin: 0;
   font-family: "Alibaba PuHuiTi", "Segoe UI", system-ui, sans-serif;
-  font-size: 80px;
+  font-size: 68px;
   font-weight: 900;
   line-height: 1.2;
-  letter-spacing: 8px;
+  letter-spacing: 6px;
   color: var(--text-primary);
   transition: color 0.3s ease;
 }
 
 .welcome-section {
   text-align: center;
-  padding: 40px 20px 40px;
-  margin-bottom: 40px;
+  padding: 8px 20px 24px;
+  margin-bottom: 32px;
 }
 
 .welcome-desc-highlight {
-  font-size: 20px;
-  font-weight: 700;
-  font-family: "Courier New", Courier, monospace;
-  color: var(--text-primary);
-  margin-bottom: 12px;
+  display: inline-block;
+  font-size: 17px;
+  font-weight: 600;
+  font-family: "Alibaba PuHuiTi", "Segoe UI", system-ui, sans-serif;
+  color: #5d33f6;
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
   transition: color 0.3s ease;
 }
 
+.home-dark .welcome-desc-highlight {
+  color: #8b5cf6;
+}
+
 .welcome-desc {
-  max-width: 700px;
+  max-width: 620px;
   margin: 0 auto 20px;
-  font-size: 16px;
-  font-family: "Courier New", Courier, monospace;
+  font-size: 15px;
+  font-family: "Alibaba PuHuiTi", "Segoe UI", system-ui, sans-serif;
   color: var(--text-secondary);
-  line-height: 1.6;
+  line-height: 1.75;
   transition: color 0.3s ease;
 }
 
@@ -269,47 +354,55 @@ function openWebLogin(): void {
   flex-wrap: nowrap;
 }
 
+.download-wrap {
+  position: relative;
+  z-index: 20;
+}
+
 .download-btn-group {
   display: flex;
   align-items: stretch;
-  height: 48px;
-  background: var(--card-bg);
-  border: 1px solid var(--border-color);
-  border-radius: 10px;
+  height: 52px;
+  background: #5d33f6;
+  border: 1px solid #5d33f6;
+  border-radius: 12px;
   overflow: hidden;
   flex-shrink: 0;
+  box-shadow: 0 8px 20px rgba(93, 51, 246, 0.22);
+  transition: box-shadow 0.25s ease;
+}
+
+.download-btn-group:hover {
+  box-shadow: 0 10px 26px rgba(93, 51, 246, 0.3);
 }
 
 .download-btn {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 0 18px;
+  padding: 0 20px;
   background: transparent;
-  color: var(--text-primary);
+  color: #fff;
   border: none;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
   letter-spacing: 0.2px;
-  transition: color 0.2s;
+  transition: opacity 0.2s;
 }
 
 .download-btn:hover {
-  color: #5d33f6;
-}
-
-.dark .download-btn:hover {
-  color: #8b5cf6;
+  color: #fff;
+  opacity: 0.92;
 }
 
 .btn-icon {
   font-size: 16px;
-  color: #5d33f6;
+  color: #fff;
 }
 
-.dark .btn-icon {
-  color: #8b5cf6;
+.home-dark .btn-icon {
+  color: #fff;
 }
 
 .btn-label {
@@ -319,7 +412,7 @@ function openWebLogin(): void {
 /* 分割线 */
 .download-btn-divider {
   width: 1px;
-  background: var(--border-color);
+  background: rgba(255, 255, 255, 0.28);
   margin: 12px 0;
   align-self: stretch;
 }
@@ -328,23 +421,22 @@ function openWebLogin(): void {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
+  width: 40px;
   height: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
   cursor: pointer;
-  color: var(--text-secondary);
+  color: rgba(255, 255, 255, 0.85);
   transition:
     color 0.2s,
     background 0.2s;
 }
 
-.download-btn-arrow:hover {
-  background: rgba(93, 51, 246, 0.05);
-  color: #5d33f6;
-}
-
-.dark .download-btn-arrow:hover {
-  background: rgba(139, 92, 246, 0.08);
-  color: #8b5cf6;
+.download-btn-arrow:hover,
+.download-btn-arrow.is-open {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
 }
 
 /* 箭头旋转 */
@@ -357,19 +449,157 @@ function openWebLogin(): void {
   transform: rotate(180deg);
 }
 
+/* ==========================================================================
+ * 版本面板
+ * ======================================================================== */
+.platform-panel {
+  /* 亮色主题默认值 */
+  --panel-bg: #ffffff;
+  --panel-border: rgba(24, 20, 45, 0.08);
+  --panel-shadow: 0 24px 60px rgba(18, 10, 48, 0.14);
+  --panel-title: rgba(24, 20, 45, 0.42);
+  --panel-text: rgba(24, 20, 45, 0.86);
+  --panel-hover-bg: rgba(93, 51, 246, 0.08);
+  --panel-hover-text: #4c25d6;
+  --panel-footer-bg: rgba(24, 20, 45, 0.04);
+  --panel-footer-text: rgba(24, 20, 45, 0.62);
+  --panel-footer-hover-bg: rgba(24, 20, 45, 0.075);
+
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 0;
+  z-index: 40;
+  width: min(468px, calc(100vw - 40px));
+  padding: 18px 18px 12px;
+  text-align: left;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 16px;
+  box-shadow: var(--panel-shadow);
+  transition:
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+/* 暗色主题 */
+.home-dark .platform-panel {
+  --panel-bg: #17171d;
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --panel-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  --panel-title: rgba(255, 255, 255, 0.42);
+  --panel-text: rgba(255, 255, 255, 0.92);
+  --panel-hover-bg: rgba(255, 255, 255, 0.08);
+  --panel-hover-text: #ffffff;
+  --panel-footer-bg: rgba(255, 255, 255, 0.06);
+  --panel-footer-text: rgba(255, 255, 255, 0.72);
+  --panel-footer-hover-bg: rgba(255, 255, 255, 0.1);
+}
+
+.platform-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  column-gap: 18px;
+  align-items: start;
+}
+
+.platform-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.platform-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  padding: 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--panel-title);
+}
+
+.platform-group-title .anticon,
+.platform-group-title .linux-svg {
+  width: 13px;
+  height: 13px;
+  font-size: 13px;
+}
+
+.platform-option {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  font-size: 14.5px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--panel-text);
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.platform-option:hover {
+  background: var(--panel-hover-bg);
+  color: var(--panel-hover-text);
+}
+
+.platform-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px 14px;
+  background: var(--panel-footer-bg);
+  border: none;
+  border-radius: 10px;
+  font-size: 13.5px;
+  color: var(--panel-footer-text);
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease;
+}
+
+.platform-footer:hover {
+  background: var(--panel-footer-hover-bg);
+  color: var(--panel-hover-text);
+}
+
+/* 面板展开动画 */
+.platform-pop-enter-active,
+.platform-pop-leave-active {
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.platform-pop-enter-from,
+.platform-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+
 /* Web 体验 */
 .web-badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 0 18px;
-  height: 48px;
-  background: rgba(93, 51, 246, 0.05);
-  border: 1px solid rgba(93, 51, 246, 0.12);
-  border-radius: 10px;
+  padding: 0 20px;
+  height: 52px;
+  background: rgba(93, 51, 246, 0.06);
+  border: 1px solid rgba(93, 51, 246, 0.16);
+  border-radius: 12px;
   color: #5d33f6;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 13.5px;
   cursor: pointer;
   transition: all 0.2s ease;
   white-space: nowrap;
@@ -396,30 +626,39 @@ function openWebLogin(): void {
  * 核心功能
  * ======================================================================== */
 .features-section {
-  margin-bottom: 80px;
-  padding: 40px 0;
+  margin-bottom: 72px;
+  padding: 24px 0 0;
   content-visibility: auto;
   contain-intrinsic-size: 600px;
 }
 
 .section-header {
   text-align: center;
-  margin-bottom: 48px;
+  margin-bottom: 36px;
 }
 
 .section-title {
-  font-size: 32px;
+  margin: 0 0 10px;
+  font-size: 28px;
   font-weight: 900;
+  letter-spacing: 0.5px;
   color: var(--text-primary);
   transition: color 0.3s ease;
+  font-family: "Alibaba PuHuiTi", Helvetica, sans-serif;
+}
+
+.section-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-secondary);
   font-family: "Alibaba PuHuiTi", Helvetica, sans-serif;
 }
 
 .features-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-  max-width: 1200px;
+  gap: 18px;
+  max-width: 1160px;
   margin: 0 auto;
 }
 
@@ -433,11 +672,18 @@ function openWebLogin(): void {
   cursor: default;
 }
 
+.feature-card:hover {
+  border-color: rgba(93, 51, 246, 0.38);
+  box-shadow: 0 10px 28px rgba(93, 51, 246, 0.1);
+  transform: translateY(-3px);
+}
+
 .feature-card-inner {
   display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 24px 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 22px 20px 24px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -452,8 +698,8 @@ function openWebLogin(): void {
 }
 
 .feature-icon {
-  width: 52px;
-  height: 52px;
+  width: 46px;
+  height: 46px;
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -464,7 +710,7 @@ function openWebLogin(): void {
 }
 
 .feature-icon i {
-  font-size: 26px;
+  font-size: 22px;
   transition: all 0.3s ease;
 }
 
@@ -479,19 +725,19 @@ function openWebLogin(): void {
 }
 
 .feature-title {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 600;
   color: var(--text-primary);
   margin: 0 0 6px 0;
   transition: color 0.3s ease;
   font-family: "Alibaba PuHuiTi", Helvetica, sans-serif;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .feature-desc {
-  font-size: 14px;
+  font-size: 13.5px;
   color: var(--text-secondary);
-  line-height: 1.5;
+  line-height: 1.65;
   transition: color 0.3s ease;
   font-weight: 500;
   font-family: "Alibaba PuHuiTi", Helvetica, sans-serif;

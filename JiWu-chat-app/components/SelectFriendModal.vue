@@ -21,7 +21,7 @@
               >
                 <img :src="friend.avatar" class="sf-avatar" alt="" />
                 <span class="sf-name">{{ friend.displayName || friend.name || "好友" }}</span>
-                <i v-if="selectedId === friend.id" class="sf-check">✓</i>
+                <CheckOutlined v-if="selectedId === friend.id" class="sf-check" />
               </div>
             </div>
           </div>
@@ -47,6 +47,7 @@
 import { getErrorMessage } from "../untils/errorMessage";
 import { ref, watch } from "vue";
 import { message } from "ant-design-vue";
+import { CheckOutlined } from "@ant-design/icons-vue";
 import request from "../untils/request";
 import { getFriends } from "../untils/friendManager";
 

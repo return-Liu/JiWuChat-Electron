@@ -96,15 +96,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .about-layout {
   display: flex;
-  gap: 0;
-  max-width: 1260px;
+  gap: 8px;
+  max-width: 1280px;
   margin: 0 auto;
 }
 
 .about-content {
   flex: 1;
-  padding: 32px 48px;
-  max-height: calc(100vh - 160px);
+  min-width: 0;
+  padding: 24px 40px 56px;
+  max-height: calc(100vh - 150px);
   overflow-y: auto;
 }
 
@@ -116,12 +117,14 @@ onBeforeUnmount(() => {
 }
 
 .markdown-body {
-  line-height: 1.8;
+  line-height: 1.85;
   color: var(--text-primary);
 }
 
 .markdown-body p {
   margin-bottom: 12px;
+  font-size: 14.5px;
+  line-height: 1.85;
   color: var(--text-secondary);
   font-weight: 500;
   font-family: "Alimama", Helvetica, sans-serif;
@@ -134,10 +137,16 @@ onBeforeUnmount(() => {
 }
 
 .markdown-body li {
-  margin-bottom: 4px;
+  margin-bottom: 6px;
+  font-size: 14.5px;
+  line-height: 1.8;
   color: var(--text-secondary);
   font-weight: 500;
   font-family: "Alimama", Helvetica, sans-serif;
+}
+
+.markdown-body li::marker {
+  color: #5d33f6;
 }
 
 .markdown-body strong {
@@ -147,16 +156,27 @@ onBeforeUnmount(() => {
 }
 
 .markdown-body code {
-  background: var(--bg-hover, rgba(0, 0, 0, 0.04));
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: 5px;
+  background: var(--bg-hover, rgba(0, 0, 0, 0.04));
   font-size: 0.9em;
-  font-family: "Alimama", Helvetica, sans-serif;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+@media (max-width: 1120px) {
+  .about-sidebar-right {
+    display: none;
+  }
 }
 
 @media (max-width: 900px) {
   .about-content {
-    padding: 24px 20px;
+    padding: 18px 16px 40px;
+    max-height: none;
+  }
+
+  .about-layout {
+    gap: 0;
   }
 }
 </style>

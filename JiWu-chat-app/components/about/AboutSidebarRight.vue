@@ -34,19 +34,19 @@ const navItems = computed(() => NAV_MAP[props.currentSection] || []);
 
 <style scoped>
 .about-sidebar-right {
-  width: 200px;
+  width: 212px;
   flex-shrink: 0;
-  padding: 32px 16px;
+  padding: 24px 12px;
   border-left: 1px solid var(--border-color);
 }
 
 .about-nav-title {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-  margin-bottom: 18px;
-  padding: 0 8px;
-  letter-spacing: 0.5px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  letter-spacing: 1px;
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
@@ -58,8 +58,8 @@ const navItems = computed(() => NAV_MAP[props.currentSection] || []);
 
 .about-nav-item {
   position: relative;
-  padding: 8px 12px 8px 16px;
-  font-size: 14px;
+  padding: 7px 10px 7px 14px;
+  font-size: 13px;
   color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s ease;
@@ -81,7 +81,7 @@ const navItems = computed(() => NAV_MAP[props.currentSection] || []);
   background: transparent !important;
 }
 
-.dark .about-nav-item.active {
+.home-dark .about-nav-item.active {
   color: #8b5cf6;
   border-left-color: #8b5cf6;
 }

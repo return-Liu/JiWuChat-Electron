@@ -145,10 +145,6 @@
                 : handleSendMessage()
             "
             :style="{
-              opacity:
-                !isSendButtonEnabled || readonly || shouldShowMuteAllHint || isBlockedComputed
-                  ? 0.5
-                  : 1,
               cursor:
                 !isSendButtonEnabled || readonly || shouldShowMuteAllHint || isBlockedComputed
                   ? 'not-allowed'
@@ -259,7 +255,7 @@ const emit = defineEmits<{
   ): void;
   (e: "toggle-emoji-picker", event?: Event): void;
   (e: "insert-emoji", emoji: string): void;
-  (e: "select-media"): void;
+  (e: "select-media", files?: File[]): void;
   (e: "select-file", files: File[]): void;
   (e: "remove-image", id: string): void;
   (e: "remove-video", id: string): void;
@@ -411,33 +407,30 @@ const handleFocus = () => {
   // 聚焦时不需要额外操作
 };
 
-const handlePaste = (event: ClipboardEvent) => {
-  // 处理粘贴图片
-  const items = event.clipboardData?.items;
-  if (!items) return;
+const isImageFile = (file: File): boolean =>
+  file.type.startsWith("image/") || /\.(png|jpe?g|gif|webp|bmp|svg|heic|heif)$/i.test(file.name);
 
-  for (const item of Array.from(items)) {
-    if (item.type.startsWith("image/")) {
-      event.preventDefault();
-      const file = item.getAsFile();
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const previewUrl = e.target?.result as string;
-          const image: SelectedImage = {
-            id: `paste_${Date.now()}`,
-            previewUrl,
-            file,
-            mediaType: "image",
-          };
-          // 通过 select-media 事件添加图片
-          emit("select-media");
-        };
-        reader.readAsDataURL(file);
-      }
-      break;
-    }
-  }
+const isVideoFile = (file: File): boolean =>
+  file.type.startsWith("video/") || /\.(mp4|mov|avi|mkv|webm|m4v)$/i.test(file.name);
+
+const handlePaste = (event: ClipboardEvent) => {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+
+  const filesFromItems = Array.from(clipboard.items)
+    .filter((item) => item.kind === "file")
+    .map((item) => item.getAsFile())
+    .filter((file): file is File => !!file);
+  const files = filesFromItems.length ? filesFromItems : Array.from(clipboard.files || []);
+  if (!files.length) return;
+
+  event.preventDefault();
+
+  const mediaFiles = files.filter((file) => isImageFile(file) || isVideoFile(file));
+  const otherFiles = files.filter((file) => !isImageFile(file) && !isVideoFile(file));
+
+  if (mediaFiles.length) emit("select-media", mediaFiles);
+  if (otherFiles.length) emit("select-file", otherFiles);
 };
 
 // 移除 inputAreaStyle 中的背景色
@@ -1538,7 +1531,9 @@ defineExpose({
   gap: 6px;
   padding: 4px 8px;
   font-size: 12px;
-  background: rgba(255, 255, 255, 0.8);
+  color: var(--text-primary);
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
   border-radius: 20px;
   backdrop-filter: blur(4px);
   pointer-events: auto;

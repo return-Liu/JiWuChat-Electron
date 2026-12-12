@@ -254,7 +254,7 @@ const ftMessageListAnimation = ref(true);
 const ftSkeletonScreen = ref(true);
 
 // ===== 版本更新 =====
-const showUpdateLogs = () => router.push("/versions/latest");
+const showUpdateLogs = () => router.push("/versions/latest.html");
 const showUpdateLogsAdmin = () => router.push("/admin-updatelogs");
 // 内容安全面板：权限以后端白名单（ADMIN_USER_IDS）为准，接口失败时回退到老的 id===1 判定
 const canManageModeration = ref(userStore.userId === 1);
@@ -273,7 +273,7 @@ const checkVersion = async () => {
       return;
     }
     message.success(`发现新版本: ${latestLog.version}`);
-    router.push("/versions/latest");
+    router.push("/versions/latest.html");
   } catch {
     message.error("检查更新失败");
   }

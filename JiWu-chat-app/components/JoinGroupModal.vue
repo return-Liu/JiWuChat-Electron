@@ -217,30 +217,19 @@
 </template>
 
 <script setup lang="ts">
-import { getErrorMessage } from "../untils/errorMessage";
 import { ref, watch, onUnmounted } from "vue";
-import request from "../untils/request";
 import { message } from "ant-design-vue";
+import {
+  searchGroupByNumber,
+  joinGroupByNumber,
+  type GroupInfo,
+} from "../untils/groupManager";
 import {
   CloseOutlined,
   LoadingOutlined,
   CheckCircleFilled,
   ExclamationCircleFilled,
 } from "@ant-design/icons-vue";
-
-interface GroupInfo {
-  id: number | string;
-  name: string;
-  avatar: string;
-  groupNumber: string;
-  memberCount?: number;
-  maxMembers?: number;
-  createdAt?: string;
-  owner?: { nickname?: string; id?: number | string };
-  rule?: string;
-  isPrivate?: boolean;
-  requireApproval?: boolean;
-}
 
 interface Props {
   visible: boolean;
@@ -321,7 +310,7 @@ const handleGroupNumberInput = (e: Event) => {
 const autoSearchGroup = async (num: string) => {
   try {
     isSearching.value = true;
-    const { data } = await request.get(`/group-number/${num}`);
+    const data = await searchGroupByNumber(num);
 
     if (data.isPrivate) {
       groupNumberError.value = "该群为私密群，无法通过搜索加入";
@@ -359,19 +348,16 @@ const handleSubmit = async () => {
   }
 
   try {
-    const params = { groupNumber: selectedGroupInfo.value.groupNumber };
-    if (selectedGroupInfo.value.requireApproval) {
-      await request.post("/group/apply", params);
-      message.success("申请已提交，等待管理员审核");
-    } else {
-      await request.post("/group/join-public", params);
-      message.success("成功加入群聊");
-    }
+    // 复用统一加入群聊接口（私密群拦截 / 需审核走申请 / 公开群直接加入）
+    await joinGroupByNumber(
+      selectedGroupInfo.value.groupNumber,
+      selectedGroupInfo.value,
+    );
     emit("update:visible", false);
     emit("success");
     resetForm();
-  } catch (err: any) {
-    message.error(getErrorMessage(err, "操作失败"));
+  } catch {
+    // 错误提示已在 joinGroupByNumber 内统一处理
   }
 };
 
@@ -808,11 +794,17 @@ onUnmounted(() => {
   }
 
   .btn {
-    padding: 9px 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 22px;
     border-radius: 6px;
     font-size: 14px;
     font-weight: 500;
     border: none;
+    line-height: 1;
     cursor: pointer;
     transition: background 0.2s;
 
@@ -826,15 +818,18 @@ onUnmounted(() => {
     }
 
     &.btn-confirm {
-      background: #4080ff;
-      color: #fff;
+      background: var(--card-bg);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
 
       &:hover {
-        background: #3366ff;
+        background: var(--bg-tertiary);
+        border-color: var(--text-secondary);
       }
 
       &:disabled {
-        background: var(--text-tertiary);
+        background: var(--bg-tertiary);
+        color: var(--text-tertiary);
         cursor: not-allowed;
       }
     }
@@ -844,8 +839,8 @@ onUnmounted(() => {
 .loading-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--text-primary);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
   display: inline-block;

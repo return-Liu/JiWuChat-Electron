@@ -55,7 +55,7 @@
           <div class="title-preview" v-if="previewBadgeText">
             <div class="preview-label">效果预览</div>
             <div class="preview-content">
-              <span class="preview-badge" :class="previewBadgeClass">
+              <span class="preview-badge level-badge-combined" :class="previewBadgeClass">
                 {{ previewBadgeText }}
               </span>
               <span class="preview-name">{{ username }}</span>
@@ -135,14 +135,10 @@ const previewBadgeText = computed(() => {
     return `LV${level} ${customTitle.value.trim()}`;
   }
 
-  // 否则根据角色显示系统头衔
-  if (props.userRole === "owner") {
-    return `LV${level} 群主`;
-  }
-  if (props.userRole === "admin") {
-    return `LV${level} 管理员`;
-  }
-  
+  // 群主/管理员直接显示角色头衔（对应 badge-owner / badge-admin 样式）
+  if (props.userRole === "owner") return "群主";
+  if (props.userRole === "admin") return "管理员";
+
   // 默认等级头衔
   return `LV${level} ${defaultTitleName.value}`;
 });
@@ -205,7 +201,8 @@ const handleConfirm = async () => {
 };
 </script>
 
-<style scoped>
+<style scoped lang="scss">
+@import "../assets/scss/level-badge.scss";
 .group-title-modal-overlay {
   position: fixed;
   top: 0;
@@ -251,7 +248,7 @@ const handleConfirm = async () => {
   border-radius: 50%;
   cursor: pointer;
   font-size: 14px;
-  color: #8e8e93;
+  color: var(--text-tertiary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -302,7 +299,7 @@ const handleConfirm = async () => {
 
 .current-title {
   font-size: 12px;
-  color: #8e8e93;
+  color: var(--text-secondary);
 }
 
 .title-input-section {
@@ -327,13 +324,13 @@ const handleConfirm = async () => {
 }
 
 .title-input:focus {
-  border-color: #007aff;
+  border-color: #409eff;
 }
 
 .char-count {
   text-align: right;
   font-size: 11px;
-  color: #8e8e93;
+  color: var(--text-tertiary);
   margin-top: 4px;
 }
 
@@ -384,7 +381,7 @@ const handleConfirm = async () => {
 
 .preview-label {
   font-size: 12px;
-  color: #8e8e93;
+  color: var(--text-secondary);
   margin-bottom: 10px;
 }
 
@@ -395,11 +392,8 @@ const handleConfirm = async () => {
 }
 
 .preview-badge {
-  display: inline-block;
-  padding: 3px 10px;
-  border-radius: 14px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .preview-name {
@@ -434,16 +428,17 @@ const handleConfirm = async () => {
 }
 
 .btn.confirm {
-  background: #007aff;
+  background: #409eff;
   color: #fff;
 }
 
 .btn.confirm:hover {
-  background: #005fc1;
+  background: #66b1ff;
 }
 
 .btn.confirm:disabled {
-  background: #c7c7c7;
+  background: var(--border-color);
+  color: var(--text-tertiary);
   cursor: not-allowed;
 }
 </style>

@@ -49,7 +49,7 @@
           <tr v-for="log in logs" :key="log.id">
             <td class="mono">{{ log.version }}</td>
             <td>{{ log.title }}</td>
-            <td>{{ formatDate(log.releaseDate) }}</td>
+            <td>{{ formatDate(log.releaseDate || log.createdAt) }}</td>
             <td class="actions">
               <a class="edit" @click="openEdit(log)">编辑</a>
               <a class="danger" @click="remove(log)">删除</a>

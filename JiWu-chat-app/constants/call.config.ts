@@ -100,10 +100,10 @@ export const getTurnServers = (): Array<{ urls: string; username?: string; crede
         // 静默处理解析错误
     }
 
-    // 2. 从环境变量读取
+    // 2. 从环境变量读取（Vite 注入的 VITE_ 前缀变量）
     try {
-        const env = (process as any)?.env || {};
-        const envRaw = env.VUE_APP_TURN_SERVERS;
+        const env = import.meta.env || {};
+        const envRaw = env.VITE_TURN_SERVERS;
         if (envRaw) {
             const parsed = JSON.parse(envRaw);
             const list = Array.isArray(parsed) ? parsed : [parsed];

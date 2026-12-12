@@ -162,22 +162,24 @@ defineProps<{
 .platform-cards {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 16px;
+  gap: 14px;
   margin: 20px 0;
 }
 
 .platform-card {
-  padding: 20px;
-  border-radius: 10px;
+  padding: 18px 20px;
+  border-radius: 14px;
   border: 1px solid var(--border-color);
+  background: var(--card-bg);
   transition: all 0.25s ease;
 }
 
 .platform-card:hover {
-  border-color: #5d33f6;
+  border-color: rgba(93, 51, 246, 0.45);
+  box-shadow: 0 6px 20px rgba(93, 51, 246, 0.08);
 }
 
-.dark .platform-card:hover {
+.home-dark .platform-card:hover {
   border-color: #8b5cf6;
 }
 
@@ -201,7 +203,7 @@ defineProps<{
   color: #5d33f6;
 }
 
-.dark .platform-card-icon {
+.home-dark .platform-card-icon {
   color: #8b5cf6;
 }
 
@@ -211,7 +213,8 @@ defineProps<{
 }
 
 .platform-card li {
-  font-size: 13px;
+  font-size: 13.5px;
+  line-height: 1.75;
   margin-bottom: 6px;
 }
 

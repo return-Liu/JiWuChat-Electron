@@ -2,9 +2,10 @@ import {
     isElectron,
     shouldUseMainWindow,
     isAuxiliaryWindow,
-    openDesktopWindow,
     openAuxiliaryWindow,
+    navigateMainWindow,
 } from "~/untils/electronHelper";
+import { message } from "ant-design-vue";
 import { useWindowSessionStore } from "~/stores/windowSession";
 
 /**
@@ -21,37 +22,26 @@ import { useWindowSessionStore } from "~/stores/windowSession";
  * 关闭时按快照恢复，而不是只依赖 fromPath 硬回退。
  */
 
-// 缓存辅助窗口判断结果，避免重复 IPC 调用
-let _isAuxiliaryWindow: boolean | null = null;
-let _isAuxiliaryWindowPromise: Promise<boolean> | null = null;
-
-// 走独立窗口（而非浮层）的低频页面
-const FORCE_WINDOW_ROUTES = [
-    "/file-preview",
-    "/media",
-    "/report",
-    "/call",
-    "/oauth",
-];
-
 export default defineNuxtRouteMiddleware(async (to, from) => {
-    if (!isElectron()) {
+    if (!import.meta.client || !isElectron()) {
         return;
     }
 
-    // 延迟判断：缓存辅助窗口状态
-    if (_isAuxiliaryWindow === null) {
-        if (!_isAuxiliaryWindowPromise) {
-            _isAuxiliaryWindowPromise = isAuxiliaryWindow().then((v) => {
-                _isAuxiliaryWindow = v;
-                return v;
-            });
-        }
-        await _isAuxiliaryWindowPromise;
-    }
+    // 每次导航都重新判断，避免 SSR 阶段缓存 false 污染所有窗口
+    const currentWindowIsAuxiliary = await isAuxiliaryWindow();
+    const fullPath = to.fullPath || to.path;
+    const targetIsMainWindowRoute = shouldUseMainWindow(to.path);
 
-    // 独立窗口内部：保持 auxiliary-window 布局，允许正常路由跳转
-    if (_isAuxiliaryWindow) {
+    // 辅助窗口：低频页面正常跳转；主窗口页面必须回到主窗口
+    if (currentWindowIsAuxiliary) {
+        if (targetIsMainWindowRoute) {
+            const success = await navigateMainWindow(fullPath);
+            if (!success) {
+                console.error(`从辅助窗口跳回主窗口失败: ${fullPath}`);
+                message.error("返回主窗口失败，请重试", 3);
+            }
+            return false;
+        }
         setPageLayout("auxiliary-window");
         return;
     }
@@ -59,55 +49,25 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     const sessionStore = useWindowSessionStore();
 
     // 主窗口页面：normal 路由 + default 布局，并清快照
-    if (shouldUseMainWindow(to.path)) {
+    if (targetIsMainWindowRoute) {
         setPageLayout("default");
         sessionStore.clearSnapshot();
         return;
     }
 
-    const fullPath = to.fullPath || to.path;
-
-    // ===== 重量页面：独立窗口 =====
-    const isForceWindow = FORCE_WINDOW_ROUTES.some(
-        (p) => to.path === p || to.path.startsWith(`${p}/`)
-    );
-    if (isForceWindow) {
-        // 记录主窗口快照，便于关闭后恢复
-        sessionStore.captureSnapshot(from.fullPath || from.path || "/message");
-
-        const result = await openDesktopWindow({
-            route: fullPath,
-            type: "modal",
-            title: "窗口",
-            restoreTarget: from.fullPath || from.path || "/message",
-            session: { previousRoute: from.fullPath || from.path || "/message" },
-        });
-
-        if (result?.success) {
-            if (result.id) {
-                sessionStore.registerWindow(result.id, {
-                    previousRoute: from.fullPath || from.path || "/message",
-                });
-            }
-            return false;
-        }
-        // 打开失败降级为正常路由
-        console.warn(`打开独立窗口失败: ${fullPath}, 降级为正常路由`);
-    }
-
-    // ===== 轻量页面：独立窗口（自定义标题栏 + 内容，与桌面 QQ 一致）=====
+    // 所有非主窗口页面统一走独立窗口
     if (from.path && shouldUseMainWindow(from.path)) {
         sessionStore.captureSnapshot(from.fullPath || from.path);
     }
 
-    const auxResult = await openAuxiliaryWindow(fullPath);
+    const auxResult = await openAuxiliaryWindow(fullPath, { dedupe: false });
 
     if (auxResult?.success) {
         return false;
     }
 
-    // 独立窗口打开失败 → 降级为正常路由
-    console.warn(`打开独立窗口失败: ${fullPath}, 使用正常路由`);
-    setPageLayout("default");
-    return;
+    // 打开失败时阻止在主窗口打开，避免用户看到错误页面
+    console.error(`打开独立窗口失败: ${fullPath}`, auxResult?.error);
+    message.error("打开独立窗口失败，请重试", 3);
+    return false;
 });

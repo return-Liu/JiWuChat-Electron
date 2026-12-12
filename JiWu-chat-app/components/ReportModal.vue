@@ -459,7 +459,7 @@ watch(
   cursor: pointer;
   border-radius: 50%;
   font-size: 14px;
-  color: #8e8e93;
+  color: var(--text-secondary);
 }
 
 .close-btn:hover:not(:disabled) {
@@ -468,7 +468,7 @@ watch(
 
 .report-tip {
   font-size: 11px;
-  color: #8e8e93;
+  color: var(--text-secondary);
   margin-top: 4px;
 }
 
@@ -526,7 +526,7 @@ watch(
 
 .target-id {
   font-size: 11px;
-  color: #8e8e93;
+  color: var(--text-secondary);
   margin-bottom: 2px;
 }
 
@@ -556,13 +556,13 @@ watch(
 .tips {
   font-size: 11px;
   font-weight: normal;
-  color: #8e8e93;
+  color: var(--text-secondary);
 }
 
 .word-count {
   font-size: 11px;
   font-weight: normal;
-  color: #8e8e93;
+  color: var(--text-secondary);
 }
 
 .reason-list {
@@ -578,7 +578,8 @@ watch(
   cursor: pointer;
   font-size: 13px;
   transition: all 0.2s;
-  background: var(--dt-panel-solid, var(--card-bg));
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
 }
 
 .reason-item:hover {
@@ -646,7 +647,7 @@ watch(
 
 .add-text {
   font-size: 11px;
-  color: #8e8e93;
+  color: var(--text-secondary);
 }
 
 .file-list {

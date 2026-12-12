@@ -423,6 +423,8 @@ watch(
 .empty-icon,
 .guide-icon {
   font-size: 60px;
+  color: var(--text-secondary);
+  line-height: 1;
 }
 
 .empty-state h4,
@@ -555,11 +557,17 @@ watch(
 }
 
 .btn {
-  padding: 8px 20px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 20px;
   border-radius: 8px;
   font-weight: 500;
   border: none;
   font-size: 14px;
+  line-height: 1;
   cursor: pointer;
 }
 
@@ -572,22 +580,25 @@ watch(
 }
 
 .btn-primary {
-  background: #4080ff;
-  color: #fff;
+  background: var(--card-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
 }
 .btn-primary:hover {
-  background: #3366ff;
+  background: var(--bg-tertiary);
+  border-color: var(--text-secondary);
 }
 .btn-primary:disabled {
-  background: var(--bg-secondary);
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
   cursor: not-allowed;
 }
 
 .loading-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #fff;
+  border: 2px solid var(--border-color);
+  border-top-color: var(--text-primary);
   border-radius: 50%;
   animation: spin 0.6s linear infinite;
   display: inline-block;

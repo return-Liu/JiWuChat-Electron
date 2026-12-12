@@ -21,24 +21,31 @@
       <div v-if="detailVisible" class="share-detail-overlay" @click.self="detailVisible = false">
         <div class="share-detail-card">
           <div class="detail-header">
-            <h3 class="detail-title">{{ isUser ? "好友信息" : "群聊信息" }}</h3>
+            <h3 class="detail-title">{{ isUser ? "好友详情" : "群聊详情" }}</h3>
             <button class="detail-close" type="button" @click="detailVisible = false">✕</button>
           </div>
           <div class="detail-body">
-            <img :src="avatar" class="detail-avatar" alt="" />
-            <h4 class="detail-name">{{ name }}</h4>
-            <p class="detail-desc">{{ desc }}</p>
-            <div class="detail-id">
-              <span class="detail-id-label">{{ isUser ? "UID" : "群号" }}</span>
-              <span class="detail-id-value">{{ idValue }}</span>
+            <div class="detail-profile">
+              <img :src="avatar" class="detail-avatar" alt="" />
+              <div class="detail-profile-info">
+                <h4 class="detail-name">{{ name }}</h4>
+                <div class="detail-id">
+                  <span class="detail-id-label">{{ isUser ? "用户 UID" : "群号" }}</span>
+                  <span class="detail-id-value">{{ idValue }}</span>
+                </div>
+              </div>
             </div>
-            <button class="detail-action" type="button" @click="copyId">
-              复制{{ isUser ? "UID" : "群号" }}
+            <div class="detail-section">
+              <div class="detail-section-title">
+                {{ isUser ? "个性签名" : "群公告" }}
+              </div>
+              <p class="detail-desc">{{ desc }}</p>
+            </div>
+            <button class="detail-action" type="button" :disabled="actionLoading" @click="handleAction">
+              {{ actionLoading ? "处理中..." : isUser ? "添加好友" : "加入群聊" }}
             </button>
             <p class="detail-tip">
-              {{
-                isUser ? "在客户端内搜索该 UID 即可添加好友" : "在客户端内搜索该群号即可加入群聊"
-              }}
+              {{ isUser ? "对方通过名片分享，点击上方按钮即可发送好友申请" : "点击上方按钮即可申请加入该群聊" }}
             </p>
           </div>
         </div>
@@ -52,6 +59,8 @@ import { ref, computed } from "vue";
 import { message } from "ant-design-vue";
 import type { ChatMessage } from "../types/chatTypes";
 import { useSiderColor } from "../stores/siderColor";
+import { joinGroupByNumber } from "../untils/groupManager";
+import { searchUsers, sendFriendRequest } from "../untils/friendManager";
 
 interface Props {
   message: ChatMessage;
@@ -111,12 +120,50 @@ const openDetail = () => {
   detailVisible.value = true;
 };
 
-const copyId = async () => {
+const actionLoading = ref(false);
+
+const handleAction = async () => {
+  if (actionLoading.value) return;
+  actionLoading.value = true;
   try {
-    await navigator.clipboard.writeText(idValue.value);
-    message.success("已复制到剪贴板");
+    if (isUser.value) {
+      await handleAddFriend();
+    } else {
+      await handleJoinGroup();
+    }
+  } finally {
+    actionLoading.value = false;
+  }
+};
+
+/** 通过 UID 搜索用户后发送好友申请 */
+const handleAddFriend = async () => {
+  const uid = idValue.value;
+  if (!uid) {
+    message.error("该用户未提供 UID");
+    return;
+  }
+  const users = await searchUsers(uid);
+  const target = users.find((u) => String((u as any).uid) === uid) || users[0];
+  if (!target) {
+    message.error("未找到该用户");
+    return;
+  }
+  await sendFriendRequest(target.id);
+};
+
+/** 通过群号加入群聊（复用「加入群聊」弹窗的统一接口：私密群拦截 / 需审核走申请 / 公开群直接加入） */
+const handleJoinGroup = async () => {
+  const groupNumber = idValue.value;
+  if (!groupNumber) {
+    message.error("该群聊未提供群号");
+    return;
+  }
+  try {
+    await joinGroupByNumber(groupNumber);
+    detailVisible.value = false;
   } catch {
-    message.error("复制失败");
+    // 错误提示已在 joinGroupByNumber 内统一处理
   }
 };
 </script>
@@ -238,15 +285,16 @@ const copyId = async () => {
 }
 
 .share-detail-card {
-  width: 90%;
-  max-width: 360px;
+  width: fit-content;
+  min-width: 260px;
+  max-width: 92vw;
   background: var(--dt-panel-solid, var(--card-bg));
   border-radius: 14px;
   overflow: hidden;
 }
 
 .detail-header {
-  padding: 14px 18px;
+  padding: 10px 16px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
@@ -276,47 +324,74 @@ const copyId = async () => {
 }
 
 .detail-body {
-  padding: 20px 18px 22px;
-  text-align: center;
+  padding: 12px 16px 12px;
+}
+
+.detail-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
 }
 
 .detail-avatar {
-  width: 72px;
-  height: 72px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   object-fit: cover;
-  margin-bottom: 12px;
+  flex-shrink: 0;
   background: var(--bg-tertiary);
 }
 
+.detail-profile-info {
+  flex: 1;
+  min-width: 0;
+}
+
 .detail-name {
-  margin: 0 0 6px;
-  font-size: 18px;
+  margin: 0 0 4px;
+  font-size: 15px;
   font-weight: 600;
   color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail-section {
+  margin-bottom: 10px;
+}
+
+.detail-section-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  margin-bottom: 4px;
 }
 
 .detail-desc {
-  margin: 0 0 16px;
+  margin: 0;
+  padding: 6px 10px;
   font-size: 13px;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
   line-height: 1.5;
+  text-align: left;
+  word-break: break-word;
+  white-space: pre-wrap;
+  background: var(--bg-tertiary);
+  border-radius: 8px;
 }
 
 .detail-id {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-bottom: 14px;
-  padding: 10px 12px;
-  background: var(--bg-tertiary);
-  border-radius: 8px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .detail-id-label {
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
 }
 
 .detail-id-value {
@@ -328,22 +403,29 @@ const copyId = async () => {
 
 .detail-action {
   width: 100%;
-  padding: 10px 0;
+  padding: 8px 0;
   border: none;
   border-radius: 8px;
-  background: #165dff;
+  background: #409eff;
   color: #fff;
   font-size: 14px;
   cursor: pointer;
 }
 
-.detail-action:hover {
-  background: #4080ff;
+.detail-action:hover:not(:disabled) {
+  background: #66b1ff;
+}
+
+.detail-action:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .detail-tip {
-  margin: 12px 0 0;
+  margin: 8px 0 0;
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-primary);
+  opacity: 0.8;
+  text-align: center;
 }
 </style>

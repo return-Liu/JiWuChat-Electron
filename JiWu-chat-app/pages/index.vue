@@ -764,7 +764,7 @@ onBeforeUnmount(() => {
 
 .main-content {
   background: transparent;
-  padding: 40px 24px 24px;
+  padding: 24px 32px 48px;
   min-height: auto;
 }
 
@@ -1722,11 +1722,11 @@ onBeforeUnmount(() => {
 /* ===== jiwu_story 页面样式 ===== */
 .jiwu_story-section {
   padding: 0;
-  min-height: calc(100vh - 200px);
+  min-height: calc(100vh - 180px);
 }
 
 .main-content {
-  max-width: 1440px;
+  max-width: 1280px;
   margin: 0 auto;
   position: relative;
   z-index: 1;
@@ -1734,12 +1734,12 @@ onBeforeUnmount(() => {
 
 .docs-page {
   padding: 0;
-  min-height: calc(100vh - 200px);
+  min-height: calc(100vh - 180px);
 }
 
 .pricing-section {
-  padding: 40px 20px 60px;
-  margin-bottom: 20px;
+  padding: 0;
+  margin-bottom: 0;
 }
 
 .footer-section {

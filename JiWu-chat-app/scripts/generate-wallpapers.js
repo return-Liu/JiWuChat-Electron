@@ -3,17 +3,23 @@
  *
  * 功能：
  *  1. 扫描 public/theme 下的所有视频（.mp4）和图片（.png/.jpg/.jpeg/.webp）
- *  2. 为视频生成「无缝循环」版本（正放 + 倒放拼接），输出 xxx-loop.mp4
+ *  2. 为视频做循环播放优化版本（缩放 / 限帧 / 压码率），输出 xxx-loop.mp4
  *  3. 为视频抽取首帧作为卡片封面，输出 public/theme/posters/xxx.jpg
  *  4. 自动生成 stores/dynamicWallpapers.generated.ts，供 store 引入
  *
- * 用法：node scripts/generate-wallpapers.js
- * 之后只需往 public/theme 放视频/图片，重新运行本脚本即可。
+ * 用法：
+ *  node scripts/generate-wallpapers.js                  常规处理（源视频 → -loop.mp4）
+ *  node scripts/generate-wallpapers.js --recompress     对已有 -loop.mp4 瘦身
+ *  node scripts/generate-wallpapers.js --strip-reverse  去掉历史文件里的「倒放段」
+ *
+ * 关于循环：播放端是 <video loop>，由浏览器原生循环，不需要在文件层面做衔接。
+ * 旧版本用 ffmpeg 把视频「正放 + 倒放」拼成一个双倍时长的文件，既慢又翻倍体积，
+ * 观感还是「一来一回」，因此已移除；这里只做无损观感的转码压缩。
  *
  * 封面作用：设置页卡片默认只显示这张小图（几十 KB），只有悬停时才真正加载
  * 视频本体（可能数 MB），避免一次性发起十几个视频请求。
  */
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const path = require("path");
 const fs = require("fs");
 
@@ -101,11 +107,12 @@ function makeSeamlessLoop(input, output) {
   const crf = String(process.env.WALLPAPER_CRF || 26);
   const preset = process.env.WALLPAPER_PRESET || "medium";
 
-  const head = maxSeconds > 0 ? `trim=start=0:end=${maxSeconds},setpts=PTS-STARTPTS,` : "";
-  const fpsFilter = fps > 0 ? `fps=${fps},` : "";
-  const filter =
-    `[0:v]${head}scale='min(${maxWidth},iw)':-2:flags=bicubic,${fpsFilter}` +
-    `split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1[out]`;
+  // 不做「正放 + 倒放」拼接（一来一回观感），播放端 <video loop> 原生循环
+  const filters = [];
+  if (maxSeconds > 0) filters.push(`trim=start=0:end=${maxSeconds}`, "setpts=PTS-STARTPTS");
+  filters.push(`scale='min(${maxWidth},iw)':-2:flags=bicubic`);
+  if (fps > 0) filters.push(`fps=${fps}`);
+  const filter = filters.join(",");
 
   execFileSync(
     ffmpegPath,
@@ -113,10 +120,8 @@ function makeSeamlessLoop(input, output) {
       "-y",
       "-i",
       input,
-      "-filter_complex",
+      "-vf",
       filter,
-      "-map",
-      "[out]",
       "-an",
       "-c:v",
       "libx264",
@@ -138,7 +143,7 @@ function makeSeamlessLoop(input, output) {
 /**
  * 重压缩已有 -loop.mp4（无需源视频）。
  * 用于对历史生成的超大壁纸做体积瘦身，保持相同文件名与循环特性。
- * 参数与 makeSeamlessLoop 保持一致，但不做 reverse 拼接（已是循环成品）。
+ * 与 makeSeamlessLoop 的区别：输入已是成品，不再按 WALLPAPER_MAX_SECONDS 裁剪时长。
  */
 function recompressLoop(input, output) {
   const maxWidth = Number(process.env.WALLPAPER_MAX_WIDTH || 1280);
@@ -166,6 +171,42 @@ function recompressLoop(input, output) {
       crf,
       "-pix_fmt",
       "yuv420p",
+      "-movflags",
+      "+faststart",
+      output,
+    ],
+    { stdio: ["ignore", "ignore", "inherit"] },
+  );
+}
+
+/** 读取视频时长（秒） */
+function getVideoDuration(input) {
+  const res = spawnSync(ffmpegPath, ["-i", input], { encoding: "utf8" });
+  const m = (res.stderr || "").match(/Duration:\s*(\d+):(\d+):([\d.]+)/);
+  if (!m) throw new Error("无法读取视频时长");
+  return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+}
+
+/**
+ * 去掉历史 -loop.mp4 里的「倒放段」（正放 + 倒放拼接 → 只留正放）。
+ * 历史文件的倒放段恰好是后半段，故取总时长一半；非倒放文件勿用此模式。
+ */
+function stripReverseLoop(input, output) {
+  // 只裁掉后半段倒放：从头 stream copy 到一半时长，零重编码，秒级完成且不损画质
+  const half = getVideoDuration(input) / 2;
+  execFileSync(
+    ffmpegPath,
+    [
+      "-y",
+      "-i",
+      input,
+      "-t",
+      half.toFixed(3),
+      "-map",
+      "0:v:0",
+      "-c",
+      "copy",
+      "-an",
       "-movflags",
       "+faststart",
       output,
@@ -211,6 +252,64 @@ function makePoster(input, output) {
 // 主流程
 // ============================================================
 const files = fs.readdirSync(themeDir);
+
+// ============================================================
+// 可选模式：--strip-reverse 裁掉历史 loop 视频的倒放段（取前 50%）
+//   用法：node scripts/generate-wallpapers.js --strip-reverse
+//   仅用于旧版「正放 + 倒放」拼接文件，新生成的文件本身已是循环视频
+// ============================================================
+const STRIP_REVERSE = process.argv.includes("--strip-reverse");
+
+if (STRIP_REVERSE) {
+  // 跳过近期已处理的文件，避免重复裁剪；设为 0 可强制重跑全部
+  const skipHours = Number(process.env.WALLPAPER_SKIP_RECENT_HOURS || 24);
+  const cutoff = Date.now() - skipHours * 3600 * 1000;
+  const loopFiles = files.filter(
+    (f) => f.endsWith("-loop.mp4") && fs.statSync(path.join(themeDir, f)).mtimeMs < cutoff,
+  );
+  console.log(
+    `\n[strip-reverse] 共 ${loopFiles.length} 个 loop 视频待清理（跳过 ${skipHours}h 内已处理的）`,
+  );
+  let beforeTotal = 0;
+  let afterTotal = 0;
+  for (const file of loopFiles) {
+    const input = path.join(themeDir, file);
+    const tmp = path.join(themeDir, `${file}.tmp.mp4`);
+    const size = fs.statSync(input).size;
+    beforeTotal += size;
+    try {
+      stripReverseLoop(input, tmp);
+      const newSize = fs.statSync(tmp).size;
+      if (newSize < size) {
+        let renamed = false;
+        for (let attempt = 0; attempt < 3 && !renamed; attempt++) {
+          try {
+            fs.renameSync(tmp, input);
+            renamed = true;
+          } catch {
+            if (attempt < 2) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300);
+          }
+        }
+        if (!renamed) throw new Error("替换失败：文件被占用");
+        afterTotal += newSize;
+        console.log(`  完成: ${file} (${(newSize / 1024 / 1024).toFixed(2)} MB)`);
+      } else {
+        fs.unlinkSync(tmp);
+        afterTotal += size;
+        console.log(`  跳过（未变小）: ${file}`);
+      }
+    } catch (err) {
+      if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+      afterTotal += size;
+      console.error(`  失败: ${file} ${(err.stderr || err.message || "").toString().slice(-200)}`);
+    }
+  }
+  console.log(
+    `\n[strip-reverse] 完成：${(beforeTotal / 1024 / 1024).toFixed(1)} MB → ` +
+      `${(afterTotal / 1024 / 1024).toFixed(1)} MB`,
+  );
+  process.exit(0);
+}
 
 // ============================================================
 // 可选模式：--recompress 对已有 -loop.mp4 做体积瘦身

@@ -200,7 +200,7 @@ const colorPalette = [
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
-.dark .principle-index {
+.home-dark .principle-index {
   background: rgba(139, 92, 246, 0.1);
   color: #8b5cf6;
 }

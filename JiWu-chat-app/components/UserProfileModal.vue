@@ -565,7 +565,11 @@ watch(
   top: 0;
   width: 100vw;
   height: 100vh;
-  background: linear-gradient(135deg, #f8f5ff 0%, #f0f0ff 100%);
+  background: linear-gradient(
+    135deg,
+    var(--bg-primary) 0%,
+    var(--bg-secondary) 100%
+  );
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -580,19 +584,11 @@ watch(
   background:
     radial-gradient(
       circle at 20% 20%,
-      rgba(160, 140, 255, 0.07),
+      var(--color-brand-light),
       transparent 45%
     ),
-    radial-gradient(
-      circle at 80% 70%,
-      rgba(120, 160, 255, 0.06),
-      transparent 50%
-    ),
-    radial-gradient(
-      circle at 50% 90%,
-      rgba(255, 255, 255, 0.2),
-      transparent 60%
-    );
+    radial-gradient(circle at 80% 70%, var(--purple-bg), transparent 50%),
+    radial-gradient(circle at 50% 90%, var(--bg-hover), transparent 60%);
   filter: blur(12px);
 }
 
@@ -604,8 +600,8 @@ watch(
   align-items: center;
   justify-content: space-between;
   padding: 18px 24px;
-  border-bottom: 1px solid #f2f3f5;
-  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--border-color);
+  background: var(--card-bg);
   flex-shrink: 0;
 }
 
@@ -627,13 +623,13 @@ watch(
   margin: 0;
   font-size: 18px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--text-primary);
 }
 
 .panel-subtitle {
   margin: 4px 0 0;
   font-size: 13px;
-  color: #86909c;
+  color: var(--text-secondary);
 }
 
 .close-btn {
@@ -644,12 +640,13 @@ watch(
   justify-content: center;
   border-radius: 50%;
   font-size: 20px;
-  color: #4e5969;
+  color: var(--text-secondary);
   cursor: pointer;
   transition: all 0.2s;
 }
 .close-btn:hover {
-  background: #f2f3f5;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
   transform: rotate(90deg);
 }
 
@@ -683,8 +680,8 @@ watch(
   color: var(--text-secondary);
 }
 .error-state {
-  color: #f56c6c;
-  background: rgba(255, 240, 240, 0.8);
+  color: var(--error-color);
+  background: var(--error-bg);
 }
 
 /* 用户资料内容 */
@@ -709,7 +706,7 @@ watch(
   margin: 0;
   font-size: 16px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--text-primary);
 }
 
 /* 信息列表 */
@@ -717,7 +714,8 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 1px;
-  background: var(--bg-tertiary);
+  /* 缝隙色即分隔线，用变量同时适配明暗 */
+  background: var(--border-color);
   border-radius: 14px;
   overflow: hidden;
 }
@@ -732,15 +730,15 @@ watch(
   transition: background 0.2s;
 }
 .info-item:hover {
-  background: #fafbfc;
+  background: var(--bg-hover);
 }
 
 .info-item .label {
-  color: #4e5969;
+  color: var(--text-secondary);
 }
 
 .info-item .value {
-  color: #1d2129;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
@@ -750,7 +748,7 @@ watch(
   overflow: visible;
   padding: 0;
   background: transparent;
-  color: #1d2129;
+  color: var(--text-primary);
   font-weight: 500;
 }
 
@@ -760,7 +758,7 @@ watch(
   align-items: center;
   justify-content: center;
   padding: 40px 20px;
-  color: #86909c;
+  color: var(--text-tertiary);
   font-size: 14px;
   text-align: center;
 }
@@ -769,8 +767,8 @@ watch(
 .detail-footer {
   position: relative;
   z-index: 1;
-  border-top: 1px solid #f2f3f5;
-  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid var(--border-color);
+  background: var(--card-bg);
   padding: 16px 24px;
   flex-shrink: 0;
   animation: footerUp 0.4s ease forwards;
@@ -822,5 +820,11 @@ watch(
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* 弥散光斑是浅色氛围层（紫蓝变量色），夜间会把整屏染成紫调，
+   这里只关掉这一层，背景仍由 --bg-primary / --bg-secondary 变量决定 */
+:global(html.dark .static-light-bg) {
+  display: none;
 }
 </style>

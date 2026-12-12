@@ -5,7 +5,7 @@
         <div class="modal-header">
           <div class="modal-header-main">
             <div class="modal-title-content">
-              <h2 class="modal-title">新建群聊</h2>
+              <h2 class="modal-title">创建群聊</h2>
               <p class="modal-subtitle">填写群信息，完成后即可使用</p>
             </div>
           </div>
@@ -13,7 +13,7 @@
         </div>
 
         <div class="modal-body">
-          <div class="left-column">
+          <div class="form-grid">
             <!-- 基础信息 -->
             <div class="form-section">
               <h3 class="section-heading">基础信息</h3>
@@ -39,14 +39,16 @@
                       accept="image/jpeg,image/png,image/webp"
                       class="avatar-input"
                     />
-                    <div class="avatar-tips">
-                      <span>格式 JPG/PNG/WebP</span>
-                      <span>建议尺寸 200×200px</span>
-                      <span>大小不超过 2MB</span>
-                    </div>
-                    <div class="avatar-default-tip">
-                      <span class="tip-icon">i</span>
-                      <span>未上传则使用你的头像</span>
+                    <div class="avatar-info">
+                      <div class="avatar-tips">
+                        <span>格式 JPG/PNG/WebP</span>
+                        <span>建议尺寸 200×200px</span>
+                        <span>大小不超过 2MB</span>
+                      </div>
+                      <div class="avatar-default-tip">
+                        <span class="tip-icon">i</span>
+                        <span>未上传则使用你的头像</span>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -339,18 +341,23 @@ defineExpose({});
 }
 
 .modal-card {
-  width: 900px;
-  max-height: 85vh;
+  --cg-accent: #409eff;
+  --cg-accent-hover: #66b1ff;
+  --cg-accent-soft: rgba(64, 158, 255, 0.16);
+  --cg-on-accent: #fff;
+
+  width: min(920px, 92vw);
+  max-height: 88vh;
   background: var(--dt-panel-solid, var(--card-bg));
-  border-radius: 12px;
+  border-radius: 14px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.22);
 }
 
 .modal-header {
-  padding: 16px 20px;
+  padding: 18px 24px;
   border-bottom: 1px solid var(--border-color);
   display: flex;
   justify-content: space-between;
@@ -367,14 +374,14 @@ defineExpose({});
   margin: 0;
   font-size: 20px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--text-primary, #1d2129);
   line-height: 1.3;
 }
 
 .modal-subtitle {
   margin: 2px 0 0;
   font-size: 13px;
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
   line-height: 1.4;
 }
 
@@ -386,7 +393,7 @@ defineExpose({});
   border-radius: 50%;
   cursor: pointer;
   font-size: 16px;
-  color: #8e8e93;
+  color: var(--text-tertiary, #8e8e93);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -399,25 +406,35 @@ defineExpose({});
 .modal-body {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
+  padding: 24px;
 }
 
-.left-column {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+.form-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .form-section {
-  background: var(--dt-panel-solid, var(--card-bg));
+  background: var(--bg-tertiary, transparent);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 18px;
 }
 
 .section-heading {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: #1d2129;
+  color: var(--text-primary, #1d2129);
   margin: 0 0 16px;
-  padding-bottom: 8px;
+  padding-bottom: 10px;
   border-bottom: 1px solid var(--border-color);
   line-height: 1.4;
 }
@@ -436,18 +453,18 @@ defineExpose({});
 .form-label {
   font-size: 14px;
   font-weight: 500;
-  color: #1d2129;
+  color: var(--text-primary, #1d2129);
   margin-bottom: 8px;
   line-height: 1.4;
 }
 
 .required-mark {
-  color: #f53f3f;
+  color: var(--error-color, #f53f3f);
   margin-left: 2px;
 }
 
 .optional-mark {
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
   margin-left: 4px;
   font-size: 12px;
 }
@@ -457,24 +474,25 @@ defineExpose({});
 .form-select {
   width: 100%;
   padding: 10px 12px;
-  border: 1px solid #e5e6eb;
+  border: 1px solid var(--border-color, #e5e6eb);
   border-radius: 8px;
   font-size: 14px;
   font-family: inherit;
   background: var(--dt-panel-solid, var(--card-bg));
-  color: #1d2129;
+  color: var(--text-primary, #1d2129);
 }
 
 .form-input::placeholder,
 .form-textarea::placeholder {
-  color: #c9cdd4;
+  color: var(--text-tertiary, #c9cdd4);
 }
 
 .form-input:focus,
 .form-textarea:focus,
 .form-select:focus {
   outline: none;
-  border-color: #4080ff;
+  border-color: var(--cg-accent);
+  box-shadow: 0 0 0 3px var(--cg-accent-soft);
 }
 
 .form-textarea {
@@ -482,7 +500,7 @@ defineExpose({});
 }
 
 .input-error {
-  border-color: #f53f3f !important;
+  border-color: var(--error-color, #f53f3f) !important;
 }
 
 .input-feedback {
@@ -491,37 +509,44 @@ defineExpose({});
 }
 
 .error-message {
-  color: #f53f3f;
+  color: var(--error-color, #f53f3f);
 }
 
 .char-counter {
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
   text-align: right;
 }
 
 .textarea-counter {
   margin-top: 4px;
   font-size: 11px;
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
   text-align: right;
 }
 
 .avatar-upload-container {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+}
+
+.avatar-info {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
 }
 
 .avatar-uploader {
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .avatar-preview {
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  border: 2px dashed #e5e6eb;
+  border: 2px dashed var(--border-color, #e5e6eb);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -530,7 +555,7 @@ defineExpose({});
 }
 
 .avatar-preview:hover {
-  border-color: #4080ff;
+  border-color: var(--cg-accent);
 }
 
 .avatar-preview.has-image {
@@ -555,21 +580,22 @@ defineExpose({});
 
 .avatar-tips {
   display: flex;
-  gap: 12px;
+  flex-direction: column;
+  gap: 3px;
   font-size: 11px;
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
 }
 
 .avatar-default-tip {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
   padding: 6px 10px;
-  background: #f0f7ff;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
   border-radius: 4px;
   font-size: 12px;
-  color: #4080ff;
+  color: var(--text-secondary);
 }
 
 .tip-icon {
@@ -578,8 +604,8 @@ defineExpose({});
   justify-content: center;
   width: 14px;
   height: 14px;
-  background: #4080ff;
-  color: #fff;
+  background: var(--text-tertiary);
+  color: var(--bg-primary);
   border-radius: 50%;
   font-size: 10px;
   font-weight: bold;
@@ -601,7 +627,7 @@ defineExpose({});
 .setting-switch {
   width: 44px;
   height: 24px;
-  background: #e5e6eb;
+  background: var(--bg-hover);
   border-radius: 24px;
   cursor: pointer;
   position: relative;
@@ -611,7 +637,7 @@ defineExpose({});
   -webkit-user-select: none;
 
   &.active {
-    background: #4080ff;
+    background: var(--cg-accent);
   }
 
   .switch-handle {
@@ -620,7 +646,7 @@ defineExpose({});
     left: 2px;
     width: 20px;
     height: 20px;
-    background: var(--dt-panel-solid, var(--card-bg));
+    background: var(--card-bg);
     border-radius: 50%;
     transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     transform: translateX(0);
@@ -634,27 +660,29 @@ defineExpose({});
 
 .setting-info {
   flex: 1;
+  min-width: 0;
 }
 
 .setting-title {
   font-size: 14px;
   font-weight: 500;
-  color: #1d2129;
+  color: var(--text-primary, #1d2129);
 }
 
 .setting-desc {
   font-size: 12px;
-  color: #86909c;
+  color: var(--text-secondary, #86909c);
   margin-top: 2px;
 }
 
 .member-limit-select {
-  width: 140px;
+  width: 100%;
+  max-width: 140px;
 }
 
 .modal-footer {
-  padding: 16px 20px;
-  border-top: 1px solid #e5e6eb;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border-color);
   background: var(--dt-panel-solid, var(--card-bg));
 }
 
@@ -665,16 +693,16 @@ defineExpose({});
   margin-bottom: 12px;
   padding: 8px 12px;
   border-radius: 6px;
-  background: #fff9e6;
+  background: var(--warning-bg, rgba(245, 158, 11, 0.1));
   font-size: 12px;
-  color: #e6a23c;
+  color: var(--warning-color, #e6a23c);
   line-height: 1.4;
 }
 
 .notice-icon {
   width: 16px;
   height: 16px;
-  background: #e6a23c;
+  background: var(--warning-color, #e6a23c);
   color: #fff;
   border-radius: 50%;
   display: inline-flex;
@@ -700,21 +728,21 @@ defineExpose({});
 }
 
 .btn-cancel {
-  background: #f2f3f5;
-  color: #4e5969;
+  background: var(--bg-tertiary, #f2f3f5);
+  color: var(--text-primary, #4e5969);
 }
 
 .btn-cancel:hover {
-  background: #e5e6eb;
+  background: var(--border-color, #e5e6eb);
 }
 
 .btn-confirm {
-  background: #4080ff;
-  color: #fff;
+  background: var(--cg-accent);
+  color: var(--cg-on-accent);
 }
 
 .btn-confirm:hover {
-  background: #3366ff;
+  background: var(--cg-accent-hover);
 }
 
 .btn:disabled {

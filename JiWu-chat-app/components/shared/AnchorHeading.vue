@@ -36,30 +36,41 @@ withDefaults(
 }
 
 .markdown-body h1.anchor-heading {
-  font-size: 26px;
+  font-size: 28px;
   font-weight: 700;
-  margin-bottom: 14px;
-  padding-top: 16px;
+  margin: 6px 0 16px;
+  padding: 0;
+  letter-spacing: 0.2px;
   color: var(--text-primary);
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
 .markdown-body h2.anchor-heading {
+  position: relative;
+  margin: 30px 0 12px;
+  padding: 0 0 0 12px;
+  border: none;
   font-size: 20px;
   font-weight: 600;
-  margin-top: 24px;
-  margin-bottom: 10px;
-  padding-bottom: 4px;
-  border-bottom: 1px solid var(--border-color);
   color: var(--text-primary);
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
+.markdown-body h2.anchor-heading::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.32em;
+  width: 3px;
+  height: 1em;
+  border-radius: 2px;
+  background: #5d33f6;
+}
+
 .markdown-body h3.anchor-heading {
-  font-size: 17px;
+  margin: 20px 0 8px;
+  font-size: 16px;
   font-weight: 600;
-  margin-top: 18px;
-  margin-bottom: 8px;
   color: var(--text-primary);
   font-family: "Alimama", Helvetica, sans-serif;
 }

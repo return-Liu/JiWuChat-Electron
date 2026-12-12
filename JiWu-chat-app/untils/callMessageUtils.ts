@@ -118,6 +118,8 @@ export const insertCallMessageToContact = (
     contact.lastMessageTime = callMessage.time;
 };
 
+const recentCallRecordIds = new Map<string, { id: string; expiresAt: number }>();
+
 /**
  * 发送通话记录到服务器（通过 HTTP API）
  */
@@ -130,12 +132,25 @@ export const sendCallRecordToServer = async (
     try {
         const isGroup = contactId.startsWith("group_");
         const pureId = isGroup ? contactId.replace("group_", "") : contactId;
+        const dedupKey = `${contactId}:${callType}:${callStatus}`;
+        const cached = recentCallRecordIds.get(dedupKey);
+        const clientCallId =
+            cached && cached.expiresAt > Date.now()
+                ? cached.id
+                : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        recentCallRecordIds.set(dedupKey, { id: clientCallId, expiresAt: Date.now() + 10000 });
+        if (recentCallRecordIds.size > 100) {
+            for (const [key, value] of recentCallRecordIds) {
+                if (value.expiresAt <= Date.now()) recentCallRecordIds.delete(key);
+            }
+        }
 
         await request.post("/message/call", {
             ...(isGroup ? { groupId: pureId } : { receiverId: pureId }),
             callType,
             callStatus,
             callDuration,
+            clientCallId,
         });
     } catch (error) {
         // 静默失败，本地消息已经显示了

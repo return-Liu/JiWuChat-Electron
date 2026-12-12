@@ -345,19 +345,19 @@ const milestones = [
 .value-card {
   display: flex;
   gap: 14px;
-  padding: 20px;
-  border-radius: 10px;
+  padding: 18px;
+  border-radius: 14px;
   border: 1px solid var(--border-color);
   transition: all 0.25s ease;
-  background: transparent;
+  background: var(--card-bg);
 }
 
 .value-card:hover {
-  border-color: #5d33f6;
-  box-shadow: 0 4px 16px rgba(93, 51, 246, 0.08);
+  border-color: rgba(93, 51, 246, 0.45);
+  box-shadow: 0 6px 20px rgba(93, 51, 246, 0.1);
 }
 
-.dark .value-card:hover {
+.home-dark .value-card:hover {
   border-color: #8b5cf6;
   box-shadow: 0 4px 16px rgba(139, 92, 246, 0.12);
 }
@@ -373,7 +373,7 @@ const milestones = [
   justify-content: center;
 }
 
-.dark .value-icon-wrap {
+.home-dark .value-icon-wrap {
   background: rgba(139, 92, 246, 0.12);
 }
 
@@ -382,7 +382,7 @@ const milestones = [
   color: #5d33f6;
 }
 
-.dark .value-icon {
+.home-dark .value-icon {
   color: #8b5cf6;
 }
 
@@ -436,7 +436,7 @@ const milestones = [
   box-shadow: 0 0 0 4px rgba(93, 51, 246, 0.15);
 }
 
-.dark .milestone-dot {
+.home-dark .milestone-dot {
   background: #8b5cf6;
   box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.2);
 }
@@ -463,7 +463,7 @@ const milestones = [
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
-.dark .milestone-date {
+.home-dark .milestone-date {
   color: #8b5cf6;
 }
 

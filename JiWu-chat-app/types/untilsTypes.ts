@@ -116,6 +116,10 @@ export interface DownloadPlatform {
     tooltip: string;
     downloadUrl: string;
     arch?: string;
+    /** 所属系统，用于下拉框展示对应系统图标 */
+    os?: "windows" | "mac" | "linux";
+    /** 下拉框右侧的辅助说明，如 x64 / Apple 芯片 / AppImage */
+    meta?: string;
     /** 文件名（含格式后缀），用于下拉框展示，如 JiwuChat_2.1.4_x64-setup.exe */
     filename?: string;
 }

@@ -16,7 +16,7 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const isDev = process.env.NODE_ENV === "development";
 const fs = require("fs");
-const { initWindowManager, openWindow } = require("./windowManager");
+
 
 // ============= 忽略 stdout/stderr 管道断开（EPIPE）=============
 // 开发时若启动 Electron 的父进程（nodemon / concurrently / 终端）被关闭，
@@ -134,14 +134,14 @@ const PREWARM_TTL = 5 * 60 * 1000;
 const pendingWindows = new Map();
 // 最小窗口尺寸限制（相应调小）
 const MIN_WINDOW_SIZE = {
-  width: 380,
-  height: 400,
+  width: 340,
+  height: 360,
 };
 
 // 窗口尺寸配置 - 根据不同页面设置不同尺寸（调小尺寸）
 const WINDOW_SIZES = {
-  login: { width: 400, height: 520 },
-  register: { width: 400, height: 580 },
+  login: { width: 360, height: 500 },
+  register: { width: 380, height: 540 },
   "forgot-password": { width: 400, height: 540 },
   // 独立窗口页面（自定义标题栏 + 内容，与桌面 QQ 一致）
   settings: { width: 960, height: 680 },
@@ -154,14 +154,65 @@ const WINDOW_SIZES = {
   updateLogs: { width: 800, height: 640 },
   supercolorpalette: { width: 860, height: 640 },
   user: { width: 720, height: 560 },
-  call: { width: 800, height: 600 },
-  default: { width: 1200, height: 600 },
+  profile: { width: 760, height: 620 },
+  "self-profile": { width: 760, height: 620 },
+  "file-preview": { width: 1100, height: 760 },
+  media: { width: 1100, height: 760 },
+  report: { width: 820, height: 640 },
+  oauth: { width: 480, height: 640 },
+  versions: { width: 820, height: 640 },
+  "admin-updatelogs": { width: 960, height: 700 },
+  "admin-moderation": { width: 1080, height: 720 },
+  call: { width: 900, height: 640 },
+  default: { width: 1200, height: 700 },
+};
+
+// 窗口类型配置：按业务区分尺寸、缩放和置顶行为
+const WINDOW_TYPES = {
+  call: { resizable: true, alwaysOnTop: true, minWidth: 720, minHeight: 520 },
+  oauth: { resizable: false, alwaysOnTop: true, minWidth: 480, minHeight: 640, maximizable: false },
+  "file-preview": { resizable: true, alwaysOnTop: false, minWidth: 800, minHeight: 560 },
+  media: { resizable: true, alwaysOnTop: false, minWidth: 800, minHeight: 560 },
+  default: {
+    resizable: true,
+    alwaysOnTop: false,
+    minWidth: MIN_WINDOW_SIZE.width,
+    minHeight: MIN_WINDOW_SIZE.height,
+  },
+};
+
+// 独立窗口去重键：使用完整路径（含子路径和 query），支持同一业务的多个对象各自独立窗口
+const getRouteKey = (fullPath) => String(fullPath || "").replace(/^\//, "");
+
+// 窗口业务类型：只取第一段路径，用于配置尺寸、预热池和关闭恢复
+const getPageName = (fullPath) => {
+  const routeKey = getRouteKey(fullPath).split("?")[0];
+  return routeKey.split("/")[0] || "default";
+};
+
+const getWindowConfig = (pageName) => ({
+  ...(WINDOW_SIZES[pageName] || WINDOW_SIZES.default),
+  ...(WINDOW_TYPES[pageName] || WINDOW_TYPES.default),
+});
+
+const getWindowCreationOptions = (pageName) => {
+  const config = getWindowConfig(pageName);
+  return {
+    width: config.width,
+    height: config.height,
+    minWidth: config.minWidth,
+    minHeight: config.minHeight,
+    resizable: config.resizable,
+    alwaysOnTop: config.alwaysOnTop,
+    maximizable: config.maximizable !== false,
+    frame: false,
+  };
 };
 
 // 消息页面的最小尺寸限制（更大一些）
 const MESSAGE_MIN_WINDOW_SIZE = {
   width: 1200,
-  height: 600,
+  height: 640,
 };
 
 // ============= 图标设置函数 =============
@@ -440,24 +491,15 @@ function getMinWindowSize(pageName) {
 function adjustWindowSize(window, pageName) {
   if (!window || window.isDestroyed()) return;
 
-  const size = WINDOW_SIZES[pageName] || WINDOW_SIZES.default;
+  const size = getWindowConfig(pageName);
+  const isAuthPage = ["login", "register", "forgot-password"].includes(pageName);
 
-  // 检查当前窗口是否最大化
-  const isMaximized = window.isMaximized();
-
-  // 如果窗口已最大化，保持最大化状态，只调整最小尺寸限制
-  if (isMaximized) {
-    const minSize = getMinWindowSize(pageName);
-    window.setMinimumSize(minSize.width, minSize.height);
-
-    if (pageName === "message") {
-      window.setMaximizable(true);
-    }
-
-    // 通知渲染进程窗口状态
-    window.webContents.send("window-state-changed", "maximized");
-    return;
+  // 登录/注册窗口：先退出最大化，固定尺寸，禁用缩放/最大化，避免退出登录后残留主窗口状态
+  if (isAuthPage && window.isMaximized()) {
+    window.unmaximize();
   }
+  window.setResizable(!isAuthPage);
+  window.setMaximizable(!isAuthPage);
 
   // 如果窗口未最大化，正常调整大小并居中
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -471,10 +513,6 @@ function adjustWindowSize(window, pageName) {
 
   const minSize = getMinWindowSize(pageName);
   window.setMinimumSize(minSize.width, minSize.height);
-
-  if (pageName === "message") {
-    window.setMaximizable(true);
-  }
 }
 
 // IPC 事件处理 - 窗口控制（支持主窗口和辅助窗口）
@@ -534,12 +572,15 @@ ipcMain.handle("get-app-version", () => {
 // ============= 窗口预热池 =============
 // 所有可能作为独立窗口打开的页面（除了主窗口页面）
 // 只预热最高频的少数页面，避免启动时同时渲染多个完整 Nuxt 页面导致卡顿
-const PREWARM_PAGES = ["settings", "account"];
+const PREWARM_PAGES = ["settings", "account", "notification-history", "user", "addphone"];
 // 预热页面的默认完整路径（关键：settings 是动态路由 /settings/:tab，
 // 直接加载 /settings 会 404，必须加载一个有效的默认 tab）
 const PREWARM_DEFAULT_PATHS = {
   settings: "/settings/notification",
   account: "/account",
+  "notification-history": "/notification-history",
+  user: "/user/safe",
+  addphone: "/addphone",
 };
 // 可选预热的低频页面（仅当真正需要时才按需创建，不参与启动预热）
 const OPTIONAL_PREWARM_PAGES = [
@@ -571,8 +612,8 @@ async function prewarmWindows() {
 
     try {
       await createHiddenWindow(pageName);
-      // 每个窗口预热间隔 1200ms，充分降低 CPU 峰值
-      await new Promise((resolve) => setTimeout(resolve, 1200));
+      // 缩短预热间隔，让高频窗口更快就绪
+      await new Promise((resolve) => setTimeout(resolve, 500));
     } catch (err) {
       console.error(`预热窗口 ${pageName} 失败:`, err);
     }
@@ -591,21 +632,16 @@ function createHiddenWindow(pageName) {
       return;
     }
 
-    const size = WINDOW_SIZES[pageName] || WINDOW_SIZES.default;
+    const config = getWindowConfig(pageName);
     const primaryDisplay = screen.getPrimaryDisplay();
     const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
-    const x = Math.round((screenWidth - size.width) / 2);
-    const y = Math.round((screenHeight - size.height) / 2);
+    const x = Math.round((screenWidth - config.width) / 2);
+    const y = Math.round((screenHeight - config.height) / 2);
 
     const win = new BrowserWindow({
       x,
       y,
-      width: size.width,
-      height: size.height,
-      minWidth: MIN_WINDOW_SIZE.width,
-      minHeight: MIN_WINDOW_SIZE.height,
-      resizable: true,
-      frame: false,
+      ...getWindowCreationOptions(pageName),
       show: false,
       autoHideMenuBar: true,
       roundedCorners: true,
@@ -677,22 +713,27 @@ function refillPrewarm(pageName) {
   if (!PREWARM_PAGES.includes(pageName)) return;
   // 延迟补充，避免窗口关闭动画期间创建新窗口
   setTimeout(() => {
-    // 多重检查：确保不会重复创建预热窗口
+    const hasActiveWindow = Array.from(auxiliaryWindows.values()).some(
+      (win) => win.auxiliaryPageName === pageName,
+    );
+    const hasPendingWindow = Array.from(pendingWindows.keys()).some(
+      (key) => key === pageName || key.startsWith(`${pageName}/`),
+    );
     if (
       prewarmedWindows.has(pageName) ||
-      auxiliaryWindows.has(pageName) ||
-      pendingWindows.has(pageName)
+      hasActiveWindow ||
+      hasPendingWindow
     ) {
       return;
     }
     createHiddenWindow(pageName).catch((err) => {
       console.error(`补充预热窗口 ${pageName} 失败:`, err);
     });
-  }, 3000);
+  }, 1000);
 }
 
 // 提取窗口事件绑定为公共函数
-function setupWindowEvents(win, pageName) {
+function setupWindowEvents(win, routeKey, pageName = routeKey) {
   win.on("maximize", () => {
     win.webContents.send("window-maximize-state-change", true);
   });
@@ -700,14 +741,13 @@ function setupWindowEvents(win, pageName) {
     win.webContents.send("window-maximize-state-change", false);
   });
   win.on("closed", () => {
-    auxiliaryWindows.delete(pageName);
+    auxiliaryWindows.delete(routeKey);
     prewarmedWindows.delete(pageName);
     prewarmedTimestamps.delete(pageName);
-    pendingWindows.delete(pageName);
+    pendingWindows.delete(routeKey);
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("auxiliary-window-closed", pageName);
     }
-    // 自动补充预热池
     refillPrewarm(pageName);
   });
 }
@@ -716,13 +756,10 @@ function setupWindowEvents(win, pageName) {
  * 将窗口标记为"已使用"（从预热池取出后调用）
  * 先移除旧的 closed 监听器，再重新绑定，防止预热池的 closed 事件和可见窗口的 closed 事件重复触发
  */
-function markWindowAsActive(win, pageName) {
-  // 移除所有 closed 监听器（预热池阶段绑定的）
+function markWindowAsActive(win, routeKey, pageName) {
   win.removeAllListeners("closed");
-  // 重新绑定完整的事件处理
-  setupWindowEvents(win, pageName);
-  // 立即加入可见窗口集合，防止并发请求创建重复窗口
-  auxiliaryWindows.set(pageName, win);
+  setupWindowEvents(win, routeKey, pageName);
+  auxiliaryWindows.set(routeKey, win);
 }
 
 // 根据完整路径构建加载 URL
@@ -753,16 +790,24 @@ function navigateWindow(win, fullPath) {
   win.webContents.send("navigate", normalizedPath);
 }
 
+// 辅助窗口触发主窗口路由时，回到并导航主窗口
+ipcMain.handle("navigate-main-window", async (event, pageName) => {
+  const fullPath = (pageName || "").startsWith("/") ? pageName : `/${pageName || ""}`;
+  showMainWindow();
+  navigateWindow(mainWindow, fullPath);
+  return { success: true };
+});
+
 // IPC 事件处理 - 打开新窗口（优化版：预热池 + 即时显示）
 ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
   // 完整路径：用于加载正确路由（含子路径和 query）
   const fullPath = (pageName || "").startsWith("/") ? pageName : `/${pageName || ""}`;
-  // 窗口标识：仅用第一段路径（去掉 query），用于窗口去重/聚焦/预热池
-  const normalizedPageName = fullPath.replace(/^\//, "").split("?")[0].split("/")[0];
+  const routeKey = getRouteKey(fullPath);
+  const pageKind = getPageName(fullPath);
 
   // 1. 检查是否已有可见窗口 → 直接聚焦
-  if (auxiliaryWindows.has(normalizedPageName)) {
-    const existingWindow = auxiliaryWindows.get(normalizedPageName);
+  if (auxiliaryWindows.has(routeKey)) {
+    const existingWindow = auxiliaryWindows.get(routeKey);
     if (existingWindow && !existingWindow.isDestroyed()) {
       if (existingWindow.isMinimized()) {
         existingWindow.restore();
@@ -778,13 +823,13 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
       existingWindow.focus();
       return { success: true, action: "focused" };
     } else {
-      auxiliaryWindows.delete(normalizedPageName);
+      auxiliaryWindows.delete(routeKey);
     }
   }
 
   // 2. 防止并发创建
-  if (pendingWindows.has(normalizedPageName)) {
-    return pendingWindows.get(normalizedPageName);
+  if (pendingWindows.has(routeKey)) {
+    return pendingWindows.get(routeKey);
   }
 
   const createPromise = (async () => {
@@ -794,17 +839,15 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
 
       // 3. 优先使用预热池中的窗口（已加载完成，直接显示）
       // 注意：预热池窗口加载的是第一段路径，若当前请求带子路径，需重新导航
-      if (prewarmedWindows.has(normalizedPageName)) {
-        win = prewarmedWindows.get(normalizedPageName);
-        prewarmedWindows.delete(normalizedPageName);
-        prewarmedTimestamps.delete(normalizedPageName);
+      if (prewarmedWindows.has(pageKind)) {
+        win = prewarmedWindows.get(pageKind);
+        prewarmedWindows.delete(pageKind);
+        prewarmedTimestamps.delete(pageKind);
 
         if (win && !win.isDestroyed()) {
           fromPrewarm = true;
-          // 记录完整路径（预热窗口加载的是基础路径，需导航到完整路径）
           win.auxiliaryFullPath = fullPath;
-          // 关键：立即标记为活跃窗口，防止并发请求创建重复窗口
-          markWindowAsActive(win, normalizedPageName);
+          markWindowAsActive(win, routeKey, pageKind);
         } else {
           win = null;
         }
@@ -812,21 +855,16 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
 
       // 4. 预热池没有 → 创建新窗口
       if (!win) {
-        const size = WINDOW_SIZES[normalizedPageName] || WINDOW_SIZES.default;
+        const config = getWindowConfig(pageKind);
         const primaryDisplay = screen.getPrimaryDisplay();
         const { width: screenWidth, height: screenHeight } = primaryDisplay.workAreaSize;
-        const x = Math.round((screenWidth - size.width) / 2);
-        const y = Math.round((screenHeight - size.height) / 2);
+        const x = Math.round((screenWidth - config.width) / 2);
+        const y = Math.round((screenHeight - config.height) / 2);
 
         win = new BrowserWindow({
           x,
           y,
-          width: size.width,
-          height: size.height,
-          minWidth: MIN_WINDOW_SIZE.width,
-          minHeight: MIN_WINDOW_SIZE.height,
-          resizable: true,
-          frame: false,
+          ...getWindowCreationOptions(pageKind),
           show: false,
           autoHideMenuBar: true,
           roundedCorners: true,
@@ -843,10 +881,13 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
         });
 
         setAppIcon(win);
-        win.auxiliaryPageName = normalizedPageName;
+        win.auxiliaryPageName = pageKind;
         win.auxiliaryFullPath = fullPath;
 
-        setupWindowEvents(win, normalizedPageName);
+        setupWindowEvents(win, routeKey, pageKind);
+
+        // 立即显示窗口（backgroundColor 兜底），页面在后台加载，避免等待 ready-to-show 造成打开慢
+        win.show();
 
         // 加载页面（使用完整路径）
         win.loadURL(buildWindowUrl(fullPath)).catch((err) => {
@@ -855,7 +896,7 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
       }
 
       // 5. 等待窗口就绪后显示（预热池窗口已就绪，跳过等待）
-      if (!fromPrewarm || !win._isReady) {
+      if (fromPrewarm && !win._isReady) {
         if (!win._isReady) {
           await new Promise((resolve) => {
             const checkReady = () => {
@@ -882,7 +923,7 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
         }
         // 如果是按需创建的窗口（非预热池），此时才加入 auxiliaryWindows
         if (!fromPrewarm) {
-          auxiliaryWindows.set(normalizedPageName, win);
+          auxiliaryWindows.set(routeKey, win);
         }
         win.show();
         // 短暂延迟后聚焦，避免闪烁
@@ -894,29 +935,31 @@ ipcMain.handle("open-auxiliary-window", async (event, pageName) => {
       }
 
       // 7. 异步补充预热池
-      refillPrewarm(normalizedPageName);
+      refillPrewarm(pageKind);
 
       return { success: true, action: fromPrewarm ? "focused" : "created" };
     } catch (error) {
-      console.error(`创建辅助窗口失败: ${normalizedPageName}`, error);
+      console.error(`创建辅助窗口失败: ${routeKey}`, error);
       return { success: false, action: "created", error: error.message };
     } finally {
-      pendingWindows.delete(normalizedPageName);
+      pendingWindows.delete(routeKey);
     }
   })();
 
-  pendingWindows.set(normalizedPageName, createPromise);
+  pendingWindows.set(routeKey, createPromise);
   return createPromise;
 });
 
 // 添加辅助窗口的尺寸调整支持
 ipcMain.on("resize-auxiliary-window", (event, pageName) => {
-  const normalizedPageName = pageName.replace(/^\//, "").split("/")[0];
-  if (auxiliaryWindows.has(normalizedPageName)) {
-    const auxWindow = auxiliaryWindows.get(normalizedPageName);
-    if (auxWindow && !auxWindow.isDestroyed()) {
-      adjustWindowSize(auxWindow, normalizedPageName);
-    }
+  const routeKey = getRouteKey(pageName || "");
+  const pageKind = getPageName(routeKey);
+  const auxWindow =
+    auxiliaryWindows.get(routeKey) ||
+    Array.from(auxiliaryWindows.values()).find((win) => win.auxiliaryPageName === pageKind);
+
+  if (auxWindow && !auxWindow.isDestroyed()) {
+    adjustWindowSize(auxWindow, pageKind);
   }
 });
 
@@ -1079,19 +1122,24 @@ app.whenReady().then(() => {
     registerAppProtocol();
   }
 
-  // 允许网页发起定位授权（安全中心「同步位置」用），其余权限保持默认拒绝
+  // 定位（同步位置）+ 音视频通话媒体权限放行，其余权限保持默认拒绝
+  const allowedPermissions = new Set([
+    "geolocation",
+    "media",
+    "mediaKeySystem",
+    "camera",
+    "microphone",
+    "fullscreen",
+  ]);
   session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    callback(permission === "geolocation");
+    callback(allowedPermissions.has(permission));
   });
 
   // permissions.query() 走的是 check handler：不设置会被当作 denied，
-  // 导致前端还没发起定位就先判定「权限已被拒绝」。
+  // 导致 getUserMedia / 定位在发起前就被判定为已拒绝。
   session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    return permission === "geolocation";
+    return allowedPermissions.has(permission);
   });
-
-  // 初始化统一窗口管理器（注册 app-open-window 等 IPC）
-  initWindowManager({ ipcMain });
 
   // 创建系统托盘
   createTray();

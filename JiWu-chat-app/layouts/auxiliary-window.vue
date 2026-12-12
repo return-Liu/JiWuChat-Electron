@@ -79,11 +79,22 @@ onMounted(() => {
 .auxiliary-content {
   width: 100%;
   height: 100%;
+  display: flex;
+  flex-direction: column;
   opacity: 0;
   transition: opacity 0.25s ease-out;
 }
 
 .content-visible {
   opacity: 1;
+}
+</style>
+
+<style>
+/* 页面根节点只占标题栏之外的剩余高度，避免 100vh 叠加导致底部被裁 */
+.auxiliary-content > *:not(.custom-titlebar) {
+  flex: 1 1 auto;
+  height: 100% !important;
+  min-height: 0 !important;
 }
 </style>

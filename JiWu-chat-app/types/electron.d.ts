@@ -27,30 +27,11 @@ interface ElectronAPI {
   // 打开辅助窗口
   openAuxiliaryWindow: (pageName: string) => Promise<{ success: boolean; action: 'created' | 'focused'; error?: string }>;
 
-  // ===== 统一窗口管理器 API =====
-  openWindow: (options: {
-    route: string;
-    type?: 'main' | 'auxiliary' | 'modal' | 'popup';
-    title?: string;
-    restoreTarget?: string;
-    session?: Record<string, any>;
-    width?: number;
-    height?: number;
-    modal?: boolean;
-    frame?: boolean;
-    parentId?: string;
-  }) => Promise<{ success: boolean; action?: string; id?: string; error?: string }>;
-  focusWindow: (id: string) => Promise<{ success: boolean; error?: string }>;
-  closeWindowById: (id: string) => Promise<{ success: boolean; error?: string }>;
-  hideWindowById: (id: string) => Promise<{ success: boolean; error?: string }>;
-  restoreWindowById: (id: string) => Promise<{ success: boolean; error?: string }>;
-  getWindowByRoute: (route: string, type?: string) => Promise<{ id: string; route: string; type: string; restoreTarget: string } | null>;
-  setWindowSession: (id: string, session: Record<string, any>) => Promise<{ success: boolean; error?: string }>;
-  getWindowSession: (id: string) => Promise<Record<string, any>>;
-  getAllWindows: () => Promise<Array<{ id: string; route: string; type: string; title: string; restoreTarget: string }>>;
-
   // 判断当前窗口是否为辅助窗口
   isAuxiliaryWindow: () => Promise<boolean>;
+
+  // 辅助窗口跳回主窗口路由
+  navigateMainWindow: (pageName: string) => Promise<{ success: boolean; error?: string }>;
 
   // 监听辅助窗口关闭事件（仅主窗口使用）
   onAuxiliaryWindowClosed: (callback: (pageName: string) => void) => (() => void);

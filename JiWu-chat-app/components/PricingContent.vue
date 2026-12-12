@@ -487,30 +487,30 @@ function getComparisonClass(value: boolean | string) {
 // ============================================================
 // CSS 变量
 // ============================================================
-:root {
-  --check-color-base: #999;
-  --close-color-base: #ccc;
+.pricing-content {
+  --check-color-base: #9ca3af;
+  --close-color-base: #d1d5db;
   --check-color-business: #5d33f6;
-  --close-color-business: #ccc;
-  --check-color-flagship: #52c41a;
-  --close-color-flagship: #ccc;
+  --close-color-business: #d1d5db;
+  --check-color-flagship: #16a34a;
+  --close-color-flagship: #d1d5db;
 }
 
-.home-dark {
-  --check-color-base: #777;
-  --close-color-base: #444;
+.home-dark .pricing-content {
+  --check-color-base: #6b7280;
+  --close-color-base: #3f3f46;
   --check-color-business: #8b5cf6;
-  --close-color-business: #444;
-  --check-color-flagship: #67c23a;
-  --close-color-flagship: #444;
+  --close-color-business: #3f3f46;
+  --check-color-flagship: #4ade80;
+  --close-color-flagship: #3f3f46;
 }
 
 // ============================================================
 // 布局（保持三卡片）
 // ============================================================
 .pricing-content {
-  padding: 40px 20px 60px;
-  margin-bottom: 20px;
+  padding: 8px 0 40px;
+  margin-bottom: 0;
   position: relative;
 
   &::before {
@@ -537,7 +537,7 @@ function getComparisonClass(value: boolean | string) {
   }
 }
 
-:root:not(.home-dark) .pricing-content {
+.pricing-content {
   --dot-color: rgba(180, 180, 180, 0.2);
 }
 .home-dark .pricing-content {
@@ -549,7 +549,7 @@ function getComparisonClass(value: boolean | string) {
 // ============================================================
 .pricing-header {
   text-align: center;
-  margin-bottom: 48px;
+  margin-bottom: 40px;
 }
 
 .pricing-badge-wrapper {
@@ -581,18 +581,19 @@ function getComparisonClass(value: boolean | string) {
 }
 
 .pricing-title {
-  font-size: 38px;
+  font-size: 34px;
   font-weight: 700;
+  letter-spacing: 0.2px;
   color: var(--text-primary);
   margin: 0 0 12px;
-  line-height: 1.2;
+  line-height: 1.25;
   transition: color 0.3s ease;
   font-family: "Alimama", Helvetica, sans-serif;
 }
 
 .pricing-title-highlight {
   color: #5d33f6;
-  font-size: 38px;
+  font-size: 34px;
 
   .home-dark & {
     color: #8b5cf6;
@@ -600,11 +601,11 @@ function getComparisonClass(value: boolean | string) {
 }
 
 .pricing-desc {
-  font-size: 13px;
+  font-size: 15px;
   color: var(--text-secondary);
-  max-width: 640px;
+  max-width: 680px;
   margin: 0 auto;
-  line-height: 1.7;
+  line-height: 1.75;
   transition: color 0.3s ease;
   font-weight: 400;
   font-family: "Alimama", Helvetica, sans-serif;
@@ -618,13 +619,14 @@ function getComparisonClass(value: boolean | string) {
   margin: 0 auto 56px;
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
+  gap: 20px;
+  align-items: stretch;
 }
 
 .pricing-card {
   position: relative;
-  border-radius: 20px;
-  padding: 32px 28px 28px;
+  border-radius: 18px;
+  padding: 28px 24px;
   border: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
@@ -749,7 +751,9 @@ function getComparisonClass(value: boolean | string) {
 .card-price-wrapper {
   display: flex;
   flex-direction: column;
+  justify-content: flex-end;
   gap: 4px;
+  min-height: 84px;
   margin-bottom: 16px;
 }
 
@@ -812,10 +816,10 @@ function getComparisonClass(value: boolean | string) {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 44px;
-  border-radius: 12px;
+  height: 46px;
+  border-radius: 10px;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 14px;
   border: none;
   cursor: pointer;
   transition: all 0.25s ease;

@@ -13,7 +13,7 @@
 
     <div v-else class="titlebar-drag-area-empty"></div>
     <div class="titlebar-controls">
-      <button class="titlebar-button" @click="minimizeWindow">
+      <button v-if="!isAuthPage" class="titlebar-button" @click="minimizeWindow">
         <i class="iconfont icon-zuixiaohua"></i>
       </button>
       <button
@@ -52,6 +52,7 @@ import {
 const props = defineProps<{
   hideMaximize?: boolean;
   isAuthPage?: boolean;
+  authBackground?: string;
   title?: string;
 }>();
 
@@ -73,7 +74,7 @@ const defaultColors = {
 const titlebarStyle = computed(() => {
   if (props.isAuthPage) {
     return {
-      background: "#ffffff",
+      background: props.authBackground ?? "transparent",
       color: "#1d2129",
     };
   }

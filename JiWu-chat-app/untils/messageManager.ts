@@ -1246,8 +1246,13 @@ const fetchLatestMessages = async (forceRefresh = false): Promise<any> => {
   }
   // 🔥 forceRefresh 时同时绕过后端 /message/latest 的短时缓存（refresh=1），
   // 确保「切回页面强制刷新」拿到的是服务器最新数据，而非 5 秒内的旧缓存。
+  // limit 与后端 MAX_LIMIT 对齐：后端是「先取一批再按会话去重」，
+  // 传入过小的值会让活跃会话数超出批量的那些会话完全取不到最新摘要。
   const { data } = await request.get("/message/latest", {
-    params: forceRefresh ? { refresh: 1 } : undefined,
+    params: {
+      limit: 300,
+      ...(forceRefresh ? { refresh: 1 } : {}),
+    },
   });
   latestMessagesCache = { ts: Date.now(), data };
   return data;
@@ -1348,8 +1353,12 @@ export const fetchAllRecentMessages = async (
       contact.isTop = topMap.get(String(contact.id)) || false;
       contact.isMuted = muteMap.get(String(contact.id)) || false;
 
+      // 群 key 统一成 `group_<id>`：后端 msgMap 的 key 一定是带前缀的，
+      // 若某个来源的 contact.id 是纯数字（如缓存的旧数据），不加前缀就永远匹配不上。
       const lookupKey = contact.isGroup
-        ? String(contact.id)
+        ? String(contact.id).startsWith("group_")
+          ? String(contact.id)
+          : `group_${String(contact.id)}`
         : [String(contact.id), currentUserId].sort().join("_");
 
       const latest = msgMap.get(lookupKey);
@@ -1386,17 +1395,21 @@ export const fetchAllRecentMessages = async (
         const mediaSummary = buildMediaSummaryText(contact.messages);
         const finalLastMessage = mediaSummary || newLastMessage;
 
-        if (
-          contact.lastMessage !== finalLastMessage ||
-          contact.lastMessageTime !== latest.time
-        ) {
-          hasUpdates = true;
-        }
+        // 只在服务端这条摘要「不比本地旧」时才覆盖：
+        // 否则 WebSocket 刚推来的新消息摘要会被接口返回的旧摘要顶掉（表现为最新消息倒退）。
+        if (shouldReplaceSummary) {
+          if (
+            contact.lastMessage !== finalLastMessage ||
+            contact.lastMessageTime !== latest.time
+          ) {
+            hasUpdates = true;
+          }
 
-        contact.lastMessage = finalLastMessage;
-        contact.lastMessageTime = latest.time;
-        // 记录可解析时间戳，供联系人列表按真实时间排序（lastMessageTime 是「今天 HH:mm」等中文展示串，无法排序）
-        contact.lastMessageAt = latest.createdAt;
+          contact.lastMessage = finalLastMessage;
+          contact.lastMessageTime = latest.time;
+          // 记录可解析时间戳，供联系人列表按真实时间排序（lastMessageTime 是「今天 HH:mm」等中文展示串，无法排序）
+          contact.lastMessageAt = latest.createdAt;
+        }
 
         if (latest.unreadCount !== undefined) {
           contact.unreadCount = latest.unreadCount;

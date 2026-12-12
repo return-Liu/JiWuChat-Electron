@@ -1323,14 +1323,19 @@ export const handleSendMessage = async (
 
       response = await request.post(endpoint, requestData);
     } else {
-      response = await request.post("/message/text", {
-        ...(isGroup ? { groupId: pureId } : { receiverId: pureId }),
-        content: msgContent,
-        messageType,
-        ...(replyTo ? { replyTo } : {}),
-        // 幂等消息 ID：发送失败重试时复用同一 ID，后端据此去重，避免重复入库
-        clientMessageId: tempId,
-      });
+      const requestConfig = (contact as any).isBot ? { timeout: 65000 } : undefined;
+      response = await request.post(
+        "/message/text",
+        {
+          ...(isGroup ? { groupId: pureId } : { receiverId: pureId }),
+          content: msgContent,
+          messageType,
+          ...(replyTo ? { replyTo } : {}),
+          // 幂等消息 ID：发送失败重试时复用同一 ID，后端据此去重，避免重复入库
+          clientMessageId: tempId,
+        },
+        requestConfig,
+      );
     }
 
     const responseData = response.data.data || response.data;
@@ -1340,48 +1345,54 @@ export const handleSendMessage = async (
         ? responseData
         : [responseData];
 
+    const pendingMatchWindow = (contact as any).isBot ? 65000 : 2000;
+
     for (const msg of messages) {
+      const wsTimestamp = msg.createdAt ? new Date(msg.createdAt).getTime() : now;
+      const sentMessage = {
+        id: msg.id || tempId,
+        content: msg.content,
+        time: msg.time || time,
+        createdAt: msg.createdAt || new Date(now).toISOString(),
+        _timestamp: msg.createdAt ? new Date(msg.createdAt).getTime() : now,
+        isMe: true,
+        senderId: msg.senderId || currentUserId,
+        senderName: senderInfo.name,
+        messageType: msg.messageType || messageType,
+        sender: senderInfo,
+        replyTo: (msg as any).replyTo || replyTo,
+      };
+
       const pendingIndex = contact.messages.findIndex(
-        (m: any) => m.id === tempId
+        (m: any) =>
+          String(m.id) === String(tempId) ||
+          (msg.clientMessageId && String(m.id) === String(msg.clientMessageId)),
       );
 
       if (pendingIndex !== -1) {
-        contact.messages[pendingIndex] = {
-          id: msg.id,
-          content: msg.content,
-          time: msg.time || time,
-          createdAt: msg.createdAt || new Date(now).toISOString(),
-          _timestamp: msg.createdAt ? new Date(msg.createdAt).getTime() : now,
-          isMe: true,
-          senderId: msg.senderId || currentUserId,
-          senderName: senderInfo.name,
-          messageType: msg.messageType || messageType,
-          sender: senderInfo,
-          replyTo: (msg as any).replyTo || replyTo,
-        };
-      } else {
-        const wsTimestamp = msg.createdAt ? new Date(msg.createdAt).getTime() : now;
-        const alreadyExists = contact.messages.some(
-          (m: any) =>
-            String(m.id) === String(msg.id) ||
-            (m.isMe && m._timestamp && Math.abs(m._timestamp - wsTimestamp) < 2000 &&
-              m.messageType === msg.messageType)
-        );
-        if (!alreadyExists) {
-          contact.messages.push({
-            id: msg.id,
-            content: msg.content,
-            time: msg.time || time,
-            createdAt: msg.createdAt || new Date(now).toISOString(),
-            _timestamp: msg.createdAt ? new Date(msg.createdAt).getTime() : now,
-            isMe: true,
-            senderId: msg.senderId || currentUserId,
-            senderName: senderInfo.name,
-            messageType: msg.messageType || messageType,
-            sender: senderInfo,
-            replyTo: (msg as any).replyTo || replyTo,
-          });
-        }
+        contact.messages[pendingIndex] = sentMessage;
+        continue;
+      }
+
+      const pendingByContentIndex = contact.messages.findIndex(
+        (m: any) =>
+          String(m.id).startsWith("temp_") &&
+          m.isMe &&
+          m.content === msg.content &&
+          m.messageType === (msg.messageType || messageType) &&
+          Math.abs((m._timestamp || now) - wsTimestamp) < pendingMatchWindow,
+      );
+
+      if (pendingByContentIndex !== -1) {
+        contact.messages[pendingByContentIndex] = sentMessage;
+        continue;
+      }
+
+      const alreadyExists = contact.messages.some(
+        (m: any) => String(m.id) === String(msg.id),
+      );
+      if (!alreadyExists) {
+        contact.messages.push(sentMessage);
       }
     }
 
@@ -1400,7 +1411,7 @@ export const handleSendMessage = async (
 
     invalidateChatHistoryCache(contacts, targetId);
 
-    if (!isGroup && !contact.isGroup) {
+    if (!isGroup && !contact.isGroup && !(contact as any).isBot) {
       try {
         await createOrUpdateTemporaryContactAPI(
           String(contact.id),
@@ -1676,6 +1687,7 @@ export const getChatHistory = async (
           ...(callType !== undefined && { callType }),
           ...(callStatus !== undefined && { callStatus }),
           ...(callDuration !== undefined && { callDuration }),
+          ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
         };
       });
 
@@ -1970,9 +1982,14 @@ export const markMessagesAsRead = async (
       return false;
     }
 
-    await request.post(`/message/mark-read/${targetId}`);
+    const response: any = await request.post(`/message/mark-read/${targetId}`);
 
     contact.unreadCount = 0;
+    // 后端返回推进后的已读游标（群聊未读统计、新消息分割线都依赖它）
+    const readCursor = response?.data?.readCursor;
+    if (typeof readCursor === "number") {
+      (contact as any).readCursor = readCursor;
+    }
 
     return true;
   } catch (error) {

@@ -196,7 +196,7 @@
         </section>
 
         <!-- ========== 安全管理 ========== -->
-        <section v-show="activeTab === 'security'" class="panel">
+        <section v-show="activeTab === 'security'" class="panel device-panel">
           <div class="card">
             <div class="block-head">
               <span class="block-title">登录设备</span>
@@ -1481,7 +1481,7 @@ onMounted(() => {
 
   &.is-current {
     .device-name-text {
-      color: #fff;
+      color: var(--text-primary);
     }
 
     .device-icon {
@@ -1523,12 +1523,12 @@ onMounted(() => {
   min-width: 0;
 }
 
-/* 设备名：加粗 + 白色文字，长主机名不再糊成一团 */
+/* 设备名：加粗 + 跟随主题文字色，长主机名不再糊成一团 */
 .device-name-text {
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: 0.1px;
-  color: #fff;
+  color: var(--text-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1598,7 +1598,7 @@ onMounted(() => {
   padding: 0;
   font-size: 13px;
   font-weight: 500;
-  color: #fff;
+  color: var(--text-primary);
   background: transparent;
   border: none;
   white-space: nowrap;
@@ -1615,6 +1615,21 @@ onMounted(() => {
   border-radius: 8px;
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+/* 日间普通主题：登录设备区块全部文字统一深色，避免浅灰在白底上发虚 */
+html:not(.dark) .account-safe-page:not(.has-dynamic-bg) .device-panel {
+  .block-title,
+  .block-extra,
+  .offline-hint,
+  .device-name-text,
+  .device-meta,
+  .device-meta.is-sub,
+  .session-badge,
+  .current-text,
+  .empty p {
+    color: #1a1a1a;
+  }
 }
 
 /* 设备被踢后又回来：说明后端没让它真正下线 */

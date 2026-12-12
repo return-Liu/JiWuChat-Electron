@@ -258,6 +258,17 @@ const mergeContactMetadata = (existing: Contact[], incoming: Contact[]): Contact
       }
     });
 
+    // 摘要保护：fresh 来自群列表 / 好友列表的重建，摘要字段恒为 ""
+    //（真实摘要靠 /message/latest 兜底填），直接 spread 会把已有摘要清空，
+    // 表现为「切换会话后左侧最新消息变成空白，只有刚进页面时才正常」。
+    // 只在 fresh 摘要为空时回退；主动清空聊天的场景 current 已为空，不受影响。
+    const freshSummary = String((fresh as any).lastMessage ?? "").trim();
+    if (!freshSummary) {
+      merged.lastMessage = current.lastMessage;
+      merged.lastMessageTime = current.lastMessageTime;
+      merged.lastMessageAt = (current as any).lastMessageAt;
+    }
+
     return merged;
   });
 };
@@ -629,7 +640,9 @@ onMounted(async () => {
     }
 
     try {
-      const allContacts = await loadAllContactsOnce(hasCache);
+      // 进入消息页一律强制刷新一次「最近消息摘要」，避免命中前端/后端 5 秒缓存拿到旧数据；
+      // 这里只在页面初始化时执行一次，代价可接受。
+      const allContacts = await loadAllContactsOnce(true);
 
       // 原地合并：复用缓存中已存在的 contact 对象引用，保留运行时字段
       const merged = mergeContactMetadata(contacts.value, allContacts);
@@ -768,6 +781,9 @@ const ensureActiveContactLoaded = async (preferredId?: string) => {
       contacts: contacts.value,
       activeContactId,
     });
+    // 默认选中的会话同样视为「已打开」：推进已读游标，
+    // 否则刷新后群未读会重新冒出来（界面显示 0，服务端还停在旧游标）。
+    await markMessagesAsRead(targetId, contacts.value);
     // 期间若已切换到其它会话，不再滚动（避免把用户正在看的会话拉到底部）
     if (seq !== sessionLoadSeq) return;
     await scrollToLatestMessage();
@@ -807,16 +823,7 @@ onUnmounted(async () => {
     messageLoader = null;
   }
 
-  // 断开通话信令连接
-  try {
-    const { getSignalingService } = await import("../untils/signalingService");
-    const service = getSignalingService();
-    if (service) {
-      service.disconnect();
-    }
-  } catch (e) {
-    // 静默处理
-  }
+  // 通话信令服务为全局单例，由应用生命周期管理，页面卸载时不断开
 });
 
 // ==================== WebSocket 消息处理 ====================
@@ -886,6 +893,8 @@ const handleRealtimeMessage = (data: any) => {
     // 保证「当前聊天界面」始终与服务器一致（不依赖本地拼接的临时消息）。
     // 用 forceFetch 绕过「空历史捷径」，避免被误判为空而不请求。
     void refreshActiveChatFromServer(contactId);
+    // 正在看这个会话，新消息到达即视为已读（推进服务端游标）
+    scheduleMarkRead(contactId);
 
     nextTick(() => {
       rightChatAreaRef.value?.scrollToBottom();
@@ -1220,6 +1229,20 @@ const initializeWebSocketMessageListener = () => {
 };
 
 // ==================== 联系人操作封装 ====================
+
+// 当前活跃会话收到新消息后推进「已读游标」（节流合并，避免高频写库）。
+// 不推进的话：界面本地把 unreadCount 置 0，但服务端游标没动，
+// 下次刷新 /message/latest 时群未读会「复活」。
+const activeReadTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const scheduleMarkRead = (contactId: string) => {
+  const existing = activeReadTimers.get(contactId);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    activeReadTimers.delete(contactId);
+    void markMessagesAsRead(contactId, contacts.value);
+  }, 800);
+  activeReadTimers.set(contactId, timer);
+};
 
 // 联系人选择
 const handleContactSelect = async (contactId: string) => {
@@ -1662,7 +1685,8 @@ const handlePrivateCallOffer = (data: any) => {
 <style scoped>
 .page-wrapper {
   width: 100%;
-  height: 100vh;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
 }
 

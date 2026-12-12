@@ -4,6 +4,7 @@
     :class="{ 'has-dynamic-bg': siderColorStore.hasDynamicBackground }"
     :style="chatSectionStyle"
   >
+    <div class="chat-main-column">
     <!-- 消息滚动区外层：用于承载"滚动条 hover 区" -->
     <div class="messages-scroll-host">
       <!-- 消息列表容器 -->
@@ -452,6 +453,7 @@
       :username="groupTitleModalUsername"
       :user-avatar="groupTitleModalUserAvatar"
       :user-level="groupTitleModalUserLevel"
+      :user-role="groupTitleModalUserRole"
       @update:visible="groupTitleModalVisible = $event"
       @success="handleGroupTitleSuccess"
     />
@@ -478,6 +480,55 @@
       @delete-file="handleDeleteFileFromPreview"
       @download="handleDownloadFileFromPreview"
     />
+    </div>
+
+    <!-- 右侧常驻：群公告 + 群聊成员（仅群聊） -->
+    <aside v-if="activeContact?.isGroup" class="group-side-panel">
+      <div class="side-section side-announcement">
+        <div class="side-title">
+          <i class="iconfont icon-gonggao"></i>
+          <span>群公告</span>
+          <i
+            v-if="activeContact.groupRule"
+            class="iconfont icon-arrow-right side-announcement-more"
+            title="查看群公告详情"
+            @click="announcementVisible = true"
+          ></i>
+        </div>
+        <div class="side-announcement-text" :title="activeContact.groupRule || '暂无群公告'">
+          {{ activeContact.groupRule || "暂无群公告" }}
+        </div>
+      </div>
+      <div class="side-section side-members">
+        <div class="side-title">
+          <i class="iconfont icon-yonghu"></i>
+          <span>群聊成员</span>
+          <span class="side-count">{{
+            activeContact.memberCount || sideGroupMembers.length
+          }}</span>
+        </div>
+        <div class="side-member-list">
+          <div
+            v-for="m in sideGroupMembers"
+            :key="String(m.id ?? m.userId ?? m.name)"
+            class="side-member"
+            :title="m.name || m.nickname || m.username || ''"
+          >
+            <a-avatar :size="28" :src="m.avatar || m.user?.avatar">
+              {{ (m.name || m.nickname || m.username || "群")[0] }}
+            </a-avatar>
+            <span class="side-member-name">{{ m.name || m.nickname || m.username }}</span>
+            <a-tag v-if="sideIsOwner(m)" color="red" class="side-role">群主</a-tag>
+            <a-tag v-else-if="sideIsAdmin(m)" color="blue" class="side-role">管理员</a-tag>
+          </div>
+          <div v-if="sideGroupMembers.length === 0" class="side-empty">暂无成员</div>
+        </div>
+      </div>
+    </aside>
+
+    <a-modal v-model:open="announcementVisible" title="群公告" :footer="null" :width="480">
+      <div class="announcement-detail">{{ activeContact?.groupRule || "暂无群公告" }}</div>
+    </a-modal>
   </div>
 </template>
 
@@ -563,6 +614,19 @@ const props = withDefaults(defineProps<Props>(), {
   currentUserId: 0,
   isMultiSelectMode: false,
   chatLoading: false,
+});
+
+// 右侧常驻面板：群公告详情弹窗
+const announcementVisible = ref(false);
+const sideIsOwner = (m: any) =>
+  String(m?.role || "").toLowerCase() === "owner" ||
+  String(m?.id ?? m?.userId ?? "") === String(props.activeContact?.groupOwnerId ?? "");
+const sideIsAdmin = (m: any) => String(m?.role || "").toLowerCase() === "admin";
+const sideRoleRank = (m: any) => (sideIsOwner(m) ? 0 : sideIsAdmin(m) ? 1 : 2);
+const sideGroupMembers = computed<any[]>(() => {
+  const members = props.activeContact?.groupMembers;
+  if (!Array.isArray(members)) return [];
+  return [...members].sort((a, b) => sideRoleRank(a) - sideRoleRank(b));
 });
 
 const emit = defineEmits<{
@@ -1030,6 +1094,7 @@ const groupTitleModalCurrentTitle = ref("");
 const groupTitleModalUsername = ref("");
 const groupTitleModalUserAvatar = ref("");
 const groupTitleModalUserLevel = ref(0);
+const groupTitleModalUserRole = ref("member");
 
 // 文件预览
 const filePreviewVisible = ref(false);
@@ -1225,6 +1290,7 @@ const handleTitleClick = (m: ChatMessage) => {
   groupTitleModalUsername.value = m.sender?.nickname || m.sender?.username || "";
   groupTitleModalUserAvatar.value = m.sender?.avatar || "";
   groupTitleModalUserLevel.value = member?.chatLevel || 1;
+  groupTitleModalUserRole.value = (member as any)?.role || "member";
   groupTitleModalVisible.value = true;
 };
 
@@ -1788,14 +1854,150 @@ onUnmounted(() => {
 defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, selectMessage });
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 @import "../assets/scss/level-badge.scss";
 
 .chat-session-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+  flex: 1 1 0 !important;
+  display: flex !important;
+  flex-direction: row !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+
+  .chat-main-column {
+    flex: 1 1 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  > .group-side-panel {
+    flex: 0 0 300px !important;
+    width: 300px !important;
+    max-height: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+    border-left: 1px solid var(--border-color);
+    background: transparent;
+
+    .side-section {
+      padding: 12px;
+
+      & + .side-section {
+        border-top: 1px solid var(--border-color);
+      }
+    }
+
+    .side-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: 8px;
+
+      .iconfont {
+        font-size: 15px;
+        color: var(--text-secondary);
+      }
+
+      .side-count,
+      .side-announcement-more {
+        margin-left: auto;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--text-tertiary);
+      }
+
+      .side-announcement-more {
+        font-size: 13px;
+        cursor: pointer;
+        &:hover {
+          color: var(--text-primary);
+        }
+      }
+    }
+
+    .side-announcement-text {
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .side-members {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .side-member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: transparent transparent;
+      scrollbar-gutter: stable;
+
+      // 轨道始终占位，只有 thumb 在 hover 时显色，避免布局波动
+      &::-webkit-scrollbar { width: 6px; }
+      &::-webkit-scrollbar-thumb {
+        background: transparent;
+        border-radius: 3px;
+      }
+      &:hover {
+        scrollbar-color: var(--border-color) transparent;
+        &::-webkit-scrollbar-thumb { background: var(--border-color); }
+      }
+
+      .side-member {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px;
+        border-radius: 6px;
+        cursor: pointer;
+        &:hover { background: var(--bg-tertiary); }
+
+        .side-member-name {
+          flex: 1;
+          min-width: 0;
+          font-size: 12px;
+          color: var(--text-primary);
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .side-role {
+          margin: 0;
+          padding: 0 6px;
+          font-size: 11px;
+          line-height: 18px;
+        }
+      }
+
+      .side-empty {
+        font-size: 12px;
+        color: var(--text-tertiary);
+        text-align: center;
+        padding: 12px 0;
+      }
+    }
+  }
 }
 
 /* AI 回复逐字输出时的闪烁光标 */
@@ -1871,8 +2073,8 @@ defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, select
   right: 2px;
   width: 6px;
   border-radius: 3px;
-  /* ✅ 淡色：极浅灰 */
-  background: rgba(0, 0, 0, 0.12);
+  /* 灰色滚动条，明暗模式都可见（hover 区触发显示） */
+  background: var(--border-color);
   cursor: pointer;
   visibility: hidden;
   opacity: 0;
@@ -1887,10 +2089,7 @@ defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, select
   opacity: 1;
 }
 
-/* 鼠标按住/悬停滑块时稍微深一点点，仍然很淡 */
-.scroll-thumb:hover {
-  background: rgba(0, 0, 0, 0.2);
-}
+
 
 .join-group-notice-wrapper {
   display: flex;
@@ -2398,7 +2597,13 @@ defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, select
 .chat-session-section.has-dynamic-bg .message-bubble {
   padding: 8px 12px !important;
   border-radius: 14px !important;
-  box-shadow: none !important;
+}
+
+/* 引用消息 / 撤回提示 / 系统消息文字在壁纸上补白色 + 投影 */
+.chat-session-section.has-dynamic-bg .reply-quote-content,
+.chat-session-section.has-dynamic-bg .reply-quote-content * {
+  color: var(--dt-text);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
 }
 
 /* 发送者昵称 / 时间戳也加阴影 */

@@ -56,12 +56,13 @@ $spacing-xl: 20px;
   display: flex;
   flex-direction: column;
 
-  // 确保子元素正确布局
+  // 确保子元素正确布局（面板在组件内部并列，使用 row）
   .chat-session-section {
     flex: 1;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     min-height: 0;
+    min-width: 0;
     overflow: hidden;
   }
 }
@@ -264,26 +265,25 @@ $spacing-xl: 20px;
     .chat-content-wrapper {
       flex: 1;
       display: flex;
+      flex-direction: row;
+      flex-wrap: nowrap;
       position: relative;
       min-height: 0; // 关键：允许内容区域收缩
+      min-width: 0; // 关键：允许横向收缩，避免被子元素撑破
       overflow: hidden;
 
-      // 删除了.with-search相关样式
-      .chat-session-section {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-height: 0; // 关键：允许内容区域收缩
-        overflow: hidden;
+      // MessageDisplay 根：必须可收缩，面板在它内部并列，避免聊天区被挤出
+      > .chat-session-section {
+        flex: 1 1 0;
+        min-width: 0;
       }
 
-      .chat-session-section {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        min-height: 0; // 关键：允许内容区域收缩
-        overflow: hidden;
-      }
+      // 右侧常驻面板已迁移到 MessageDisplay 组件内部
+
+      // 面板样式已迁移到 MessageDisplay.vue scoped 中
+
+      // 删除了.with-search相关样式
+      // chat-session-section 的布局由 MessageDisplay.vue 自身控制（row + 主列 + 侧栏）
 
       .messages-container {
         flex: 1;
@@ -1634,6 +1634,51 @@ $spacing-xl: 20px;
     &:hover {
       color: $danger-color;
       background-color: rgba($danger-color, 0.1);
+    }
+  }
+}
+
+// 群公告详情
+.announcement-detail {
+  font-size: 14px;
+  line-height: 1.8;
+  color: var(--text-primary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+// 聊天区空白右键「清屏」菜单（Teleport 到 body）
+.chat-clear-menu {
+  position: fixed;
+  z-index: 10001;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--card-bg);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+
+  .chat-clear-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    color: var(--text-primary);
+    cursor: pointer;
+    transition: background 0.2s;
+
+    .iconfont {
+      font-size: 15px;
+      color: $danger-color;
+    }
+
+    &:hover {
+      background: var(--bg-tertiary);
+      color: $danger-color;
     }
   }
 }

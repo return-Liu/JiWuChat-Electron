@@ -336,24 +336,24 @@ const addCustomTag = () => {
 
 <style scoped lang="scss">
 // 基础变量 - 直接使用 CSS 变量，无回退值
-$primary: var(--primary-color);
-$primary-light: var(--primary-light);
-$primary-hover: var(--primary-hover);
-$primary-gradient: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-hover) 100%);
+$primary: var(--primary-color, #409eff);
+$primary-light: var(--primary-light, rgba(64, 158, 255, 0.12));
+$primary-hover: var(--primary-hover, #66b1ff);
+$primary-gradient: linear-gradient(135deg, #409eff 0%, #66b1ff 100%);
 
-$text-primary: #1d2129;
-$text-regular: #4e5969;
-$text-secondary: #86909c;
-$text-placeholder: #c9cdd4;
+$text-primary: var(--text-primary);
+$text-regular: var(--text-secondary);
+$text-secondary: var(--text-secondary);
+$text-placeholder: var(--text-tertiary);
 
-$bg-white: #ffffff;
-$bg-light: #f8f9fa;
-$bg-hover: #f2f3f5;
-$bg-active: #e5e6eb;
+$bg-white: var(--card-bg);
+$bg-light: var(--bg-tertiary);
+$bg-hover: var(--bg-primary);
+$bg-active: var(--bg-tertiary);
 
-$border-light: #e5e6eb;
-$border-normal: #dcdfe6;
-$border-hover: #c0c6cf;
+$border-light: var(--border-color);
+$border-normal: var(--border-color);
+$border-hover: var(--color-primary);
 
 $shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.06);
 $shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08);
@@ -633,7 +633,22 @@ $transition-slow: all 0.35s ease;
 
     :deep(.el-input__wrapper) {
       border-radius: $radius-md;
+      border: 1px solid $border-normal;
+      background: $bg-light;
+      box-shadow: none;
       padding: 10px 16px;
+      transition: $transition-base;
+
+      &:hover {
+        border-color: $border-hover;
+        background: $bg-white;
+      }
+
+      &:focus-within {
+        border-color: $primary;
+        background: $bg-white;
+        box-shadow: 0 0 0 4px rgba(64, 158, 255, 0.1);
+      }
     }
   }
 }
@@ -641,6 +656,7 @@ $transition-slow: all 0.35s ease;
 // 底部操作区
 .modal-footer {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: 12px;
   padding: 16px 24px;
@@ -648,7 +664,11 @@ $transition-slow: all 0.35s ease;
   background: $bg-light;
 
   .btn-cancel {
-    padding: 10px 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 24px;
     border-radius: $radius-md;
     font-weight: 500;
     font-size: 14px;
@@ -669,10 +689,15 @@ $transition-slow: all 0.35s ease;
   }
 
   .btn-confirm {
-    padding: 10px 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    padding: 0 28px;
     border-radius: $radius-md;
     font-weight: 500;
     font-size: 14px;
+    line-height: 1;
     background: $primary-gradient;
     border: none;
     box-shadow: 0 2px 8px rgba(64, 158, 255, 0.3);
