@@ -415,6 +415,8 @@ const progressPercentage = computed(() => {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  /* 全屏弹窗会盖住应用标题栏，这里补上窗口拖动区，避免无法移动窗口 */
+  -webkit-app-region: drag;
 
   .back-btn {
     width: 32px;
@@ -428,6 +430,7 @@ const progressPercentage = computed(() => {
     cursor: pointer;
     color: var(--text-primary);
     transition: background 0.2s;
+    -webkit-app-region: no-drag;
 
     &:hover {
       background: var(--bg-tertiary);

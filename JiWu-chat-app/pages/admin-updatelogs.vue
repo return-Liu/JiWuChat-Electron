@@ -71,15 +71,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import { ref, onMounted } from "vue";
 import { Modal } from "ant-design-vue";
 import request from "../untils/request";
-import { useUserStore } from "../stores/user";
 import { useDynamicBackground } from "../composables/useDynamicBackground";
 import { useDynamicThemeVars } from "../composables/useDynamicThemeVars";
 import UpdateLogModal from "../components/UpdateLogModal.vue";
-
-const userStore = useUserStore();
 
 // 动态主题：动态壁纸背景 + 半透明面板
 const { hasDynamicBackground } = useDynamicBackground();
@@ -90,7 +87,7 @@ const loading = ref(false);
 const modalVisible = ref(false);
 const editingLog = ref<any>(null);
 
-const isAdmin = computed(() => userStore.userId === 1);
+const isAdmin = ref(false);
 
 async function fetchLogs() {
   loading.value = true;
@@ -142,7 +139,13 @@ function formatDate(d?: string) {
   ).padStart(2, "0")}`;
 }
 
-onMounted(() => {
+onMounted(async () => {
+  try {
+    const res: any = await request.get("/moderation/whoami");
+    isAdmin.value = Boolean(res?.data?.isAdmin ?? res?.isAdmin);
+  } catch {
+    isAdmin.value = false;
+  }
   if (isAdmin.value) fetchLogs();
 });
 </script>

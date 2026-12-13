@@ -863,4 +863,25 @@ onUnmounted(() => {
 .modal-fade-leave-to {
   opacity: 0;
 }
+
+/* 可读性优化 */
+.title { font-size: 22px; }
+.desc { font-size: 15px; }
+.search-input { min-height: 44px; font-size: 16px; padding: 13px 15px; }
+.search-feedback,
+.item-info,
+.info-label,
+.detail-tag { font-size: 14px; }
+.group-list-panel .panel-header h3,
+.item-title .name { font-size: 15px; }
+.tag { font-size: 11px; }
+.group-name { font-size: 18px; }
+.group-number,
+.info-value,
+.announce-title { font-size: 15px; }
+.announce-content { font-size: 13px; }
+.alert-tip { font-size: 14px; }
+.empty-title { font-size: 17px; }
+.search-guide { font-size: 15px; }
+.btn { min-height: 44px; height: 44px; padding: 0 26px; font-size: 16px; }
 </style>

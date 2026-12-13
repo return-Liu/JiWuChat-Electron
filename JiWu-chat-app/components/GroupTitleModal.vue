@@ -231,6 +231,13 @@ const handleConfirm = async () => {
   justify-content: space-between;
   padding: 14px 18px;
   border-bottom: 1px solid var(--border-color);
+  /* 标题栏固定：内容滚动时标题与关闭按钮始终可见 */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex-shrink: 0;
+  background: var(--dt-panel-solid, var(--card-bg));
+  border-radius: 12px 12px 0 0;
 }
 
 .modal-header h3 {

@@ -956,6 +956,22 @@ export class MessageLoader {
         isBotMessage: (msg as any).isBotMessage === true || undefined,
       };
 
+      // 兜底：AI 都已经回复了，说明本地这条消息早已送达，
+      // 顺手把仍停留在「发送中」的本地消息标记为已发送，避免一直转圈。
+      if (newMsg.isBotMessage) {
+        let clearedPending = false;
+        for (const m of contact.messages as any[]) {
+          if (m.isMe && (m.status === "sending" || m.isPending)) {
+            delete m.status;
+            delete m.isPending;
+            clearedPending = true;
+          }
+        }
+        if (clearedPending) {
+          contact.messages = [...contact.messages];
+        }
+      }
+
       // 检查是否已存在（去重）
       const exists = contact.messages.some((m: any) => {
         if (m.id && newMsg.id && String(m.id) === String(newMsg.id)) {

@@ -2599,6 +2599,11 @@ defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, select
   border-radius: 14px !important;
 }
 
+/* 壁纸模式：引用块用半透明白底，深色壁纸上仍能看出块 */
+.chat-session-section.has-dynamic-bg .reply-quote-header {
+  background: rgba(255, 255, 255, 0.14);
+}
+
 /* 引用消息 / 撤回提示 / 系统消息文字在壁纸上补白色 + 投影 */
 .chat-session-section.has-dynamic-bg .reply-quote-content,
 .chat-session-section.has-dynamic-bg .reply-quote-content * {
@@ -2666,32 +2671,52 @@ defineExpose({ messagesContainerRef, scrollToBottom, resetInfiniteScroll, select
   line-height: 1.6;
 }
 
-/* ===== 引用回复头部 ===== */
+/* ===== 引用回复头部（桌面端 QQ 风格：浅灰圆角块，无边框） ===== */
 .reply-quote-header {
   display: flex;
   align-items: baseline;
   gap: 6px;
   padding: 4px 8px;
   margin-bottom: 4px;
-  border-left: 3px solid rgba(128, 128, 128, 0.35);
-  background: rgba(128, 128, 128, 0.12);
-  border-radius: 4px;
+  border: none;
+  background: rgba(0, 0, 0, 0.045);
+  border-radius: 6px;
   font-size: 12px;
   max-width: 100%;
+  color: var(--text-secondary, #8c8c8c);
 }
 
 .reply-quote-sender {
-  font-weight: 600;
+  font-weight: 500;
   flex-shrink: 0;
-  color: inherit;
+  color: var(--text-primary, #333);
 }
 
 .reply-quote-content {
   color: inherit;
-  opacity: 0.8;
+  opacity: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 自己发的消息（蓝色气泡）里，引用块用半透明白底 + 白字 */
+.my-bubble .reply-quote-header {
+  background: rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.my-bubble .reply-quote-sender {
+  color: #fff;
+}
+
+.my-bubble .reply-quote-content {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* 夜间：浅灰底换成半透明白，深色气泡上仍能看出块 */
+:global(html.dark .reply-quote-header) {
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .system-message-content {

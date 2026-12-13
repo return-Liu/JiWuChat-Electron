@@ -759,4 +759,24 @@ defineExpose({});
 .modal-fade-leave-to {
   opacity: 0;
 }
+
+/* 可读性优化 */
+.modal-title { font-size: 22px; }
+.modal-subtitle { font-size: 15px; }
+.section-heading { font-size: 17px; }
+.form-label { font-size: 16px; }
+.form-input,
+.form-select,
+textarea { min-height: 44px; font-size: 16px; }
+.input-feedback,
+.error-message,
+.char-counter,
+.textarea-counter,
+.avatar-tips,
+.avatar-default-tip,
+.footer-notice { font-size: 14px; }
+.optional-mark { font-size: 13px; }
+.setting-title { font-size: 16px; }
+.setting-desc { font-size: 14px; }
+.btn { min-height: 44px; padding: 0 24px; font-size: 16px; }
 </style>

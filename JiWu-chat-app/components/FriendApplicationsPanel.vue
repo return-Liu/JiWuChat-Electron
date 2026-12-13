@@ -590,4 +590,18 @@ onMounted(loadAll);
     transform: rotate(360deg);
   }
 }
+
+/* 可读性优化 */
+.panel-title { font-size: 20px; }
+.panel-subtitle,
+.bio,
+.remark { font-size: 13px; }
+.tab-btn { font-size: 14px; padding: 8px 18px; }
+.state { font-size: 14px; }
+.empty-title { font-size: 16px; }
+.empty-hint { font-size: 13px; }
+.name { font-size: 15px; }
+.time,
+.status-badge { font-size: 12px; }
+.action { min-width: 78px; padding: 8px 20px; font-size: 14px; }
 </style>

@@ -99,6 +99,7 @@ export interface Friend {
 
 export interface UserSearchResult {
     id: number;
+    uid?: string;
     username: string;
     nickname: string;
     avatar: string;

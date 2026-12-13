@@ -21,13 +21,6 @@
           <span v-if="activeContact.isGroup" class="member-count">
             ({{ activeContact.memberCount || activeContact.groupMembers?.length || 0 }})
           </span>
-          <span
-            v-if="!activeContact.isGroup && shouldShowContactOnlineStatus"
-            class="online-status-text"
-            :class="{ online: isContactOnline }"
-          >
-            {{ isContactOnline ? "在线" : "离线" }}
-          </span>
         </div>
         <div v-if="activeContact.isGroup" class="chat-header-subtitle">
           <span> 群号：{{ activeContact.groupNumber || "未设置" }} </span>
@@ -146,7 +139,6 @@ import { computed, ref, watch, onBeforeUnmount, nextTick, onMounted } from "vue"
 import { message } from "ant-design-vue";
 import { sendFriendRequest } from "../untils/friendManager";
 import request from "../untils/request";
-import { shouldShowOnlineStatus } from "../untils/levelUtils";
 import { isElectron, openAuxiliaryWindow } from "../untils/electronHelper";
 import UpdateModal from "./UpdateModel.vue";
 import CreateGroupModal from "./CreateGroupModal.vue";
@@ -252,46 +244,6 @@ const isCurrentUser = computed(() => {
 
 /** 机器人（AI 助手）会话：不支持语音 / 视频通话，隐藏通话入口 */
 const isBotContact = computed(() => props.activeContact?.isBot === true);
-
-const shouldShowContactOnlineStatus = computed(() => {
-  if (!props.activeContact || props.activeContact.isGroup) return false;
-  // 机器人（AI 助手）不需要展示在线/离线状态
-  if (isBotContact.value) return false;
-
-  const currentUserId = userStore.user?.id;
-
-  if (props.activeContact.id === currentUserId) {
-    return true;
-  }
-
-  return shouldShowOnlineStatus(
-    {
-      onlineVisibility: props.activeContact.onlineVisibility,
-      status: props.activeContact.status,
-      id: props.activeContact.id,
-    },
-    currentUserId,
-    true,
-  );
-});
-
-const isContactOnline = computed(() => {
-  if (!props.activeContact) return false;
-  if (props.activeContact.isGroup) return false;
-
-  const currentUserId = userStore.user?.id;
-
-  // 自己：用当前用户状态
-  if (props.activeContact.id === currentUserId) {
-    return userStore.user?.status === 0;
-  }
-
-  // 综合判断：isOnline 或 status 任一表示在线即在线
-  // （避免 isOnline 为 undefined/false 但实际在线时误判为离线）
-  const byIsOnline = props.activeContact.isOnline === true;
-  const byStatus = props.activeContact.status === 0;
-  return byIsOnline || byStatus;
-});
 
 const toggleDrawer = () => {
   emit("toggle-drawer");
@@ -560,13 +512,6 @@ onBeforeUnmount(() => {
   color: var(--dt-text);
   text-shadow: var(--dt-text-shadow);
 }
-.chat-header-container.has-dynamic-bg .online-status-text {
-  color: #d0ffd8;
-  text-shadow: var(--dt-text-shadow);
-}
-.chat-header-container.has-dynamic-bg .online-status-text.online {
-  color: #4ade80;
-}
 .update-entry-left {
   display: flex;
   align-items: center;
@@ -664,21 +609,6 @@ onBeforeUnmount(() => {
   font-size: 14px;
   opacity: 0.9;
   color: var(--text-primary);
-}
-
-.online-status-text {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: normal;
-  opacity: 0.9;
-  color: var(--text-tertiary);
-  line-height: 1.2;
-}
-
-.online-status-text.online {
-  color: #1cc23e;
 }
 
 .typing-wrapper {

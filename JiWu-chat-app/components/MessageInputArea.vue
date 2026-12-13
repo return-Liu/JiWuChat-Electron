@@ -1314,8 +1314,9 @@ defineExpose({
   gap: 8px;
   padding: 6px 10px;
   margin-bottom: 8px;
-  background: var(--theme-light, rgba(0, 0, 0, 0.05));
-  border-left: 3px solid var(--theme-primary-rgb, #165dff);
+  /* 与消息气泡里的引用块保持一致：QQ 风格浅灰底、无边框 */
+  background: var(--theme-light, rgba(0, 0, 0, 0.045));
+  border: none;
   border-radius: 6px;
   font-size: 12px;
 }
@@ -1490,7 +1491,6 @@ defineExpose({
 /* 动态主题（个性装扮）下引用条转半透明深底 + 白字 */
 .message-input-area.has-dynamic-bg .reply-preview-bar {
   background: rgba(0, 0, 0, 0.28);
-  border-left-color: rgba(255, 255, 255, 0.6);
 }
 .message-input-area.has-dynamic-bg .reply-preview-label,
 .message-input-area.has-dynamic-bg .reply-preview-text {
