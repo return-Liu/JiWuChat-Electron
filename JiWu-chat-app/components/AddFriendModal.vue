@@ -7,7 +7,7 @@
             <div class="modal-title-section">
               <h2 class="modal-title">添加好友</h2>
             </div>
-            <p class="modal-subtitle">搜索用户名、昵称或手机号,快速找到好友</p>
+            <p class="modal-subtitle">搜索用户名、昵称、手机号或 UID，快速找到好友</p>
           </div>
           <button class="modal-close-btn" @click="handleClose">✕</button>
         </div>
@@ -22,7 +22,7 @@
               <input
                 v-model="searchKeyword"
                 type="text"
-                placeholder="输入用户名、昵称或手机号"
+                placeholder="输入用户名、昵称、手机号或 UID"
                 class="form-input"
                 :class="{ 'input-error': searchError }"
                 @input="autoSearch"
@@ -40,7 +40,7 @@
               <div v-if="searchError" class="error-text">
                 {{ searchError }}
               </div>
-              <div v-else class="form-hint">支持用户名/昵称/手机号搜索</div>
+              <div v-else class="form-hint">支持用户名 / 昵称 / 手机号 / UID 搜索</div>
             </div>
           </div>
 
@@ -78,6 +78,7 @@
                   <p class="user-bio">
                     {{ user.bio || "暂无个性签名" }}
                   </p>
+                  <p v-if="user.uid" class="user-uid">UID {{ user.uid }}</p>
                 </div>
               </div>
             </div>
@@ -104,7 +105,7 @@
             <div class="guide-content">
               <div class="guide-icon iconfont icon-CDnmxN01"></div>
               <h4>开始添加好友</h4>
-              <p>输入对方的用户名、昵称或手机号进行搜索</p>
+              <p>输入对方的用户名、昵称、手机号或 UID 进行搜索</p>
             </div>
           </div>
         </div>
@@ -140,6 +141,7 @@ const siderColorStore = useSiderColor();
 
 interface User {
   id: number;
+  uid?: string;
   username: string;
   nickname: string;
   avatar: string;
@@ -225,8 +227,17 @@ const handleSendRequest = async () => {
   isSendingRequest.value = true;
 
   try {
-    await sendFriendRequest(selectedUser.value.id, friendRemark.value.trim());
-    message.success(`已向 ${selectedUser.value.nickname || selectedUser.value.username} 发送好友申请`);
+    const result: any = await sendFriendRequest(
+      selectedUser.value.id,
+      friendRemark.value.trim(),
+    );
+    const displayName = selectedUser.value.nickname || selectedUser.value.username;
+    // AI 助手是注入型好友，后端直接通过，不会再出现「等待对方同意」
+    if (result?.autoAccepted) {
+      message.success(`已添加 ${displayName} 为好友`);
+    } else {
+      message.success(`已向 ${displayName} 发送好友申请`);
+    }
     emit("success", selectedUser.value);
     handleClose();
   } catch (error) {
@@ -512,6 +523,17 @@ watch(
   color: rgba(255, 255, 255, 0.85);
 }
 
+.user-uid {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-tertiary);
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+.user-item.selected .user-uid {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .remark-section {
   margin-top: 20px;
   padding-top: 20px;
@@ -624,6 +646,24 @@ watch(
 .modal-fade-leave-to {
   opacity: 0;
 }
+
+/* 可读性优化：统一放大标题、输入、按钮和提示 */
+.modal-title { font-size: 22px; }
+.modal-subtitle { font-size: 15px; }
+.form-label { font-size: 16px; }
+.form-input { min-height: 44px; font-size: 16px; padding: 13px 15px; }
+.search-button,
+.btn { min-height: 44px; height: 44px; padding: 0 24px; font-size: 16px; }
+.error-text,
+.form-hint,
+.footer-tips { font-size: 14px; }
+.section-title { font-size: 16px; }
+.user-name { font-size: 16px; }
+.user-bio { font-size: 14px; }
+.user-uid { font-size: 13px; }
+.char-count { font-size: 12px; }
+.empty-title { font-size: 17px; }
+.search-guide { font-size: 15px; }
 </style>
 
 <style>
