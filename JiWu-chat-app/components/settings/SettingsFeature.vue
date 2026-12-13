@@ -85,7 +85,7 @@
         <button class="action-btn" @click.stop="checkVersion">检查更新</button>
       </div>
 
-      <div v-if="userStore.userId === 1" class="setting-item">
+      <div v-if="canManageModeration" class="setting-item">
         <div class="item-info">
           <span class="label">更新日志管理</span>
           <span class="desc">上传 / 编辑各版本的说明内容</span>
@@ -99,6 +99,14 @@
           <span class="desc">查看风险与审核结论，执行封禁 / 解封</span>
         </div>
         <button class="action-btn" @click.stop="showModerationAdmin">管理</button>
+      </div>
+
+      <div v-if="canManageModeration" class="setting-item">
+        <div class="item-info">
+          <span class="label">用户管理</span>
+          <span class="desc">搜索用户，封禁 / 解封违规账号</span>
+        </div>
+        <button class="action-btn" @click.stop="showUsersAdmin">管理</button>
       </div>
     </div>
 
@@ -261,6 +269,7 @@ const showUpdateLogsAdmin = () => router.push("/admin-updatelogs");
 // 内容安全面板：权限以后端白名单（ADMIN_USER_IDS）为准，接口失败时回退到老的 id===1 判定
 const canManageModeration = ref(userStore.userId === 1);
 const showModerationAdmin = () => router.push("/admin-moderation");
+const showUsersAdmin = () => router.push("/admin-users");
 const checkVersion = async () => {
   try {
     const res = await request.get("/updatelogs/latest");
@@ -539,7 +548,8 @@ onMounted(() => {
   }
 
   &.active {
-    background: var(--purple-color);
+    /* Element Plus 默认开关激活色 */
+    background: #409eff;
 
     .switch-handle {
       transform: translateX(20px);

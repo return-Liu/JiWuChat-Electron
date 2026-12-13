@@ -124,7 +124,8 @@
     }
 
     &.active {
-      background: var(--purple-color);
+      /* Element Plus 默认开关激活色 */
+      background: #409eff;
 
       .switch-handle {
         transform: translateX(20px);
@@ -760,7 +761,7 @@
       }
 
       &.active {
-        background: var(--purple-color, #8b5cf6);
+        background: #409eff;
       }
     }
 

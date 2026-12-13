@@ -185,15 +185,35 @@ export const useVirtualGrid = (options: VirtualGridOptions) => {
     transform: `translate3d(${col * layout.value.rowUnit}px, ${row * rowHeight.value}px, 0)`,
   });
 
-  const readScroll = () => {
+  const readScrollNow = () => {
     scrollTop.value = containerRef.value?.scrollTop ?? 0;
+  };
+
+  /**
+   * 滚动读取用 rAF 节流：滚动事件每帧可能触发多次，
+   * 直接写入响应式 scrollTop 会让 layout computed 与 v-for 重复重算。
+   */
+  let rafId: number | null = null;
+  const readScroll = () => {
+    if (rafId !== null) return;
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      readScrollNow();
+    });
+  };
+
+  const cancelScheduledScroll = () => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
   };
 
   /** 写入内容盒尺寸（不含 padding，避免最后一列被 overflow 裁掉） */
   const applySize = (width: number, height: number) => {
     viewportWidth.value = Math.max(0, width);
     viewportHeight.value = Math.max(0, height);
-    readScroll();
+    readScrollNow();
   };
 
   /** 兜底测量：从元素计算样式中扣除左右 / 上下内边距 */
@@ -215,6 +235,7 @@ export const useVirtualGrid = (options: VirtualGridOptions) => {
   let observedEl: HTMLElement | null = null;
 
   const detach = () => {
+    cancelScheduledScroll();
     if (observedEl) observedEl.removeEventListener("scroll", readScroll);
     if (observer && observedEl) observer.unobserve(observedEl);
     observer = null;
@@ -241,7 +262,7 @@ export const useVirtualGrid = (options: VirtualGridOptions) => {
   };
 
   watch(containerRef, attach, { immediate: true, flush: "post" });
-  watch(count, () => readScroll());
+  watch(count, () => readScrollNow());
 
   onBeforeUnmount(detach);
 

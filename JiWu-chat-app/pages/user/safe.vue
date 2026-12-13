@@ -338,6 +338,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 import { useRouter } from "vue-router";
 import { useUserStore } from "../../stores/user";
+import { useSiderColor } from "../../stores/siderColor";
 import { useDynamicBackground } from "../../composables/useDynamicBackground";
 import { useDynamicThemeVars } from "../../composables/useDynamicThemeVars";
 import { message, Modal } from "ant-design-vue";
@@ -365,6 +366,8 @@ import {
 
 const router = useRouter();
 const userStore = useUserStore();
+// 页面底色跟随侧边栏主题（默认「极简白」），与设置页保持一致
+const siderColorStore = useSiderColor();
 
 // 个性装扮：动态背景（视频 / 图片壁纸）+ 从壁纸吸取主色
 const { hasDynamicBackground } = useDynamicBackground();
@@ -989,7 +992,8 @@ onMounted(() => {
 .account-safe-page {
   width: 100vw;
   height: 100vh;
-  background: var(--bg-primary);
+  /* 跟随侧边栏主题底色，默认即「极简白」，不再用浅蓝灰的 --bg-primary */
+  background: v-bind("siderColorStore.sidebarBgColor");
   display: flex;
   overflow: hidden;
 
@@ -997,6 +1001,11 @@ onMounted(() => {
   &.has-dynamic-bg > :not(.dynamic-bg-layer) {
     position: relative;
     z-index: 1;
+  }
+
+  /* 壁纸模式：页面底色透明，让壁纸透出（否则会被主题底色整块盖住） */
+  &.has-dynamic-bg {
+    background: transparent;
   }
 
   /* 侧边栏悬浮卡片要始终盖在内容之上，否则会被同层内容遮住 */
@@ -1131,7 +1140,7 @@ onMounted(() => {
   padding: 8px 16px;
   border: 1px solid var(--border-color);
   border-radius: 10px;
-  background: var(--bg-primary);
+  background: var(--card-bg);
   color: var(--text-secondary);
   font-size: 13px;
   font-weight: 500;
@@ -1152,7 +1161,8 @@ onMounted(() => {
 
 /* ========== 卡片（大厂通用） ========== */
 .card {
-  background: var(--bg-primary);
+  /* 极简白主题下卡片用纯白，靠边框与浅阴影分层 */
+  background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   padding: 8px 22px;
@@ -1172,7 +1182,7 @@ onMounted(() => {
   gap: 22px;
   padding: 22px 26px;
   margin-bottom: 20px;
-  background: var(--bg-primary);
+  background: var(--card-bg);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
@@ -1324,7 +1334,7 @@ onMounted(() => {
 
   &.active {
     color: var(--color-brand);
-    background: var(--bg-primary);
+    background: var(--card-bg);
     font-weight: 600;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   }

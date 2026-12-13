@@ -213,11 +213,24 @@ onMounted(async () => {
     z-index: 2;
   }
 
+  /* 个性装扮下右侧内容区保持透明，让壁纸透出 */
+  &.has-dynamic-bg .settings-main {
+    background: transparent;
+  }
+
+  /* 个性装扮下侧边栏回到原来的半透明面板，避免整块白底挡住壁纸 */
+  &.has-dynamic-bg .settings-sidebar {
+    background: var(--bg-secondary);
+    border-right-color: transparent;
+  }
+
   // 左侧边栏
   .settings-sidebar {
     width: 200px;
     min-width: 200px;
-    background: var(--bg-secondary);
+    /* 与全局侧边栏（Sidebar.vue）保持同一主题底色，默认即「极简白」 */
+    background: v-bind("siderColorStore.sidebarBgColor");
+    border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
     flex-shrink: 0;
@@ -301,7 +314,8 @@ onMounted(async () => {
     flex: 1;
     overflow-y: auto;
     min-width: 0;
-    background: var(--bg-primary);
+    /* 与左侧栏 / 全局侧边栏一致，跟随当前侧边栏主题底色 */
+    background: v-bind("siderColorStore.sidebarBgColor");
     padding: 0 32px 40px;
 
     &::-webkit-scrollbar {

@@ -7,6 +7,20 @@
       </div>
     </div>
 
+    <!-- 当前装扮：一眼看清正在用的壁纸，并提供快速恢复 -->
+    <div v-if="activeWallpaper" class="current-decor">
+      <div class="cd-thumb">
+        <img :src="thumbSrcOf(activeWallpaper, activeIndex)" alt="" />
+      </div>
+      <div class="cd-info">
+        <span class="cd-label">当前装扮</span>
+        <span class="cd-name">{{ activeWallpaper.name }}</span>
+      </div>
+      <a-tooltip title="恢复默认的极简白主题">
+        <button class="cd-reset" type="button" @click="resetDecor">恢复极简白</button>
+      </a-tooltip>
+    </div>
+
     <!-- 壁纸选择 -->
     <div class="setting-group">
       <div class="group-header">
@@ -36,9 +50,9 @@
             @focus="onCardEnter(item.index, $event)"
             @blur="onCardLeave(item.index)"
           >
-            <!-- 视频壁纸：默认只展示封面，悬停/聚焦才加载视频本体 -->
+            <!-- 视频壁纸：默认只显示封面图，仅预览中才创建 video 元素（减少解码器占用） -->
             <video
-              v-if="wallpapers[item.index]?.type === 'video'"
+              v-if="shouldRenderVideo(item.index)"
               class="wvp-media"
               :poster="thumbSrcOf(wallpapers[item.index], item.index)"
               :src="videoSrcOf(wallpapers[item.index], item.index)"
@@ -77,6 +91,11 @@
               <span class="wvp-spinner"></span>
             </div>
 
+            <!-- 选中标记：使用 Ant Design 图标 -->
+            <span v-if="isThemeActive(item.index)" class="wvp-check" aria-hidden="true">
+              <CheckOutlined />
+            </span>
+
             <div class="wvp-name">{{ wallpapers[item.index]?.name }}</div>
           </div>
         </div>
@@ -98,6 +117,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
 import { message, Modal } from "ant-design-vue";
+import { CheckOutlined } from "@ant-design/icons-vue";
 import { useSiderColor, DYNAMIC_WALLPAPERS } from "../../stores/siderColor";
 import { useTheme } from "../../composables/useTheme";
 import { useVirtualGrid } from "../../composables/useVirtualGrid";
@@ -106,12 +126,17 @@ import { WALLPAPER_CARD, buildWallpaperVars } from "../../constants/wallpaper";
 
 // 统一样式变量：布局与主题色均来自 constants/wallpaper，改一处即可全局生效。
 // 卡片尺寸随容器宽度自适应拉伸（fillWidth），因此做成响应式 computed。
-const cssVars = computed(() =>
-  buildWallpaperVars({
+const cssVars = computed(() => {
+  // 壁纸模式：强调色跟随壁纸吸色（加深版）；日间 / 夜间则由 --color-primary 自动切换
+  const accent = siderColorStore.hasDynamicBackground
+    ? siderColorStore.dynamicAccentDeep || siderColorStore.dynamicAccent
+    : "";
+  return buildWallpaperVars({
     width: cardWidth.value || WALLPAPER_CARD.width,
     height: cardHeight.value || WALLPAPER_CARD.height,
-  }),
-);
+    accent: accent || undefined,
+  });
+});
 
 const siderColorStore = useSiderColor();
 const { theme: isDarkRef, setThemeMode } = useTheme();
@@ -178,6 +203,18 @@ onBeforeUnmount(() => {
   disposePreview();
 });
 
+/**
+ * 是否创建 <video> 元素。
+ * 有封面的视频默认用 <img> 封面占位，只有预览中才挂载 video，
+ * 避免虚拟滚动区域内同时存在十几个 video 元素占用解码器与内存；
+ * 无封面时没有静态图可用，仍需挂 video 兜底。
+ */
+const shouldRenderVideo = (index: number) => {
+  const item = wallpapers[index];
+  if (!item || item.type !== "video") return false;
+  return isPreviewing(index) || !hasThumb(item);
+};
+
 /** 鼠标悬停或键盘聚焦都会激活预览 */
 const onCardEnter = (index: number, event: Event) => {
   playPreview(index, event.currentTarget as HTMLElement);
@@ -193,6 +230,19 @@ const onRetry = (index: number) => {
 const isThemeActive = (index: number) =>
   siderColorStore.currentThemeType === "dynamic" && siderColorStore.currentPaletteIndex === index;
 
+// ===== 当前装扮 =====
+const isDynamicActive = computed(() => siderColorStore.currentThemeType === "dynamic");
+const activeIndex = computed(() => siderColorStore.currentPaletteIndex ?? 0);
+const activeWallpaper = computed(() =>
+  isDynamicActive.value ? wallpapers[activeIndex.value] : null,
+);
+
+/** 一键回到「极简白」默认主题 */
+const resetDecor = () => {
+  siderColorStore.resetToDefault();
+  message.success("已恢复极简白");
+};
+
 const applyTheme = (index: number) => {
   siderColorStore.setTheme(index);
 };
@@ -201,9 +251,9 @@ const selectTheme = (index: number) => {
   // 夜间模式下个性装扮壁纸不会显示，先征询是否切回日间模式
   if (isDarkMode.value) {
     Modal.confirm({
-      title: "要切换到日间模式吗？",
-      content: "此装扮仅在日间模式下绽放，切换日间模式即可欣赏其完整风采",
-      okText: "切换",
+      title: "温馨提示",
+      content: "当前处于夜间模式，个性装扮仅在日间模式下显示。是否切换到日间模式并应用该壁纸？",
+      okText: "切换日间",
       cancelText: "取消",
       centered: true,
       onOk() {
@@ -219,12 +269,122 @@ const selectTheme = (index: number) => {
 </script>
 
 <style lang="scss" scoped>
+// ===== 当前装扮 =====
+.current-decor {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--card-bg);
+
+  .cd-thumb {
+    width: 72px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--bg-tertiary, rgba(0, 0, 0, 0.04));
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+  }
+
+  .cd-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .cd-label {
+    font-size: 0.714rem;
+    color: var(--text-tertiary);
+  }
+
+  .cd-name {
+    font-size: 0.929rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cd-reset {
+    margin-left: auto;
+    flex-shrink: 0;
+    padding: 5px 12px;
+    font-size: 0.786rem;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    cursor: pointer;
+  }
+}
+
+/* 夜间：暗黑描边在深色底上不可见，选中 / 悬浮改用浅色描边 + 暗色间隙 */
+:global(html.dark .wvp-card:focus-visible),
+:global(html.dark .wvp-card.active) {
+  border-color: rgba(255, 255, 255, 0.85);
+}
+
+:global(html.dark .wvp-card.active) {
+  box-shadow:
+    0 0 0 2px rgba(0, 0, 0, 0.55),
+    0 0 0 4px rgba(255, 255, 255, 0.32),
+    0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+/* 壁纸模式下当前装扮条改用浅色文字，避免深底深字看不清 */
+.tab-content.has-dynamic-bg .current-decor {
+  .cd-label {
+    color: rgba(255, 255, 255, 0.75);
+  }
+
+  .cd-name {
+    color: #fff;
+  }
+
+  .cd-reset {
+    color: rgba(255, 255, 255, 0.9);
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+}
+
 .wallpaper-scroll {
   height: var(--wvp-viewport-height);
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 2px var(--wvp-card-gap) var(--wvp-card-gap);
+  // 顶部多留 4px，给选中态外环留出绘制空间，避免被容器裁掉
+  padding: 6px var(--wvp-card-gap) var(--wvp-card-gap);
   scrollbar-width: thin;
+  // 滚动时让浏览器跳过离屏绘制，减少长列表合成开销
+  overscroll-behavior: contain;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--wvp-border);
+    border-radius: 999px;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--text-tertiary);
+  }
 
   // 虚拟滚动占位容器
   .wallpaper-grid {
@@ -245,31 +405,50 @@ const selectTheme = (index: number) => {
     align-items: flex-end;
     border: 2px solid transparent;
     background: var(--wvp-surface);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+    // 只用颜色/阴影过渡，避免 filter 触发重绘与合成层重建
     transition:
       border-color 0.2s ease,
-      box-shadow 0.2s ease,
-      filter 0.2s ease;
+      box-shadow 0.2s ease;
 
-    &:hover {
-      border-color: var(--wvp-accent-soft);
+    // 播放中的提亮层：用 opacity 动画（合成层）替代 filter: brightness
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: rgba(255, 255, 255, 0.14);
+      opacity: 0;
+      transition: opacity 0.2s ease;
     }
 
-    // 键盘可达：聚焦时给出与悬停一致的可见反馈
+    // 键盘可达：聚焦时给出可见反馈
     &:focus-visible {
       outline: none;
-      border-color: var(--wvp-accent);
+      border-color: var(--wvp-select);
     }
 
+    // 选中：内环留出底色间隙，外环跟随当前模式（日间浅描边 / 夜间暗黑 / 壁纸吸色）
     &.active {
-      border-color: var(--wvp-accent);
+      border-color: var(--wvp-select);
+      box-shadow:
+        0 0 0 2px var(--card-bg),
+        0 0 0 4px var(--wvp-select-soft),
+        0 6px 16px rgba(0, 0, 0, 0.16);
     }
 
-    // 播放中：在选中/悬停之外再给出投影与提亮，便于区分
-    // 注意：位移不能再用 transform（内联 translate3d 用于虚拟滚动定位，优先级更高）
+    // 播放中：提亮 + 投影；已选中时不叠加投影，避免盖掉选中双环
     &.playing {
-      border-color: var(--wvp-accent);
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
-      filter: brightness(1.06);
+      border-color: var(--wvp-select);
+
+      &::after {
+        opacity: 1;
+      }
+    }
+
+    &.playing:not(.active) {
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
     }
 
     .wvp-media {
@@ -279,6 +458,30 @@ const selectTheme = (index: number) => {
       height: 100%;
       object-fit: cover;
       object-position: center;
+    }
+  }
+
+  // 已应用标记
+  .wvp-check {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    z-index: 3;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: var(--wvp-accent);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+
+    :deep(svg) {
+      width: 12px;
+      height: 12px;
     }
   }
 
@@ -352,12 +555,17 @@ const selectTheme = (index: number) => {
     position: relative;
     z-index: 1;
     width: 100%;
-    text-align: center;
-    font-size: 0.714rem;
+    padding: 6px 8px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1.3;
     color: #fff;
-    padding: 2px 0;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.5));
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.62));
   }
 
   .wvp-empty {
