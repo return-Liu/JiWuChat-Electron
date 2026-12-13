@@ -19,6 +19,7 @@ logs/
 .claude/settings.local.json
 
 # Temp / debug artifacts
+.shots/
 vt.json
 vt-log.txt
 vgrid.json

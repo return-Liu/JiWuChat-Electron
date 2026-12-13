@@ -1,6 +1,6 @@
 {
   "name": "jiwu-chat",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "极物聊天即时通讯聊天软件-JiWu-Chat",
   "author": "JiWuChat <support@jiwuchat.com>",
   "homepage": "https://jiwuchat.com",
@@ -8,7 +8,7 @@
   "scripts": {
     "build": "nuxt build",
     "dev:web": "nuxt dev",
-    "dev:desktop": "concurrently -k -n web,desktop -c cyan,magenta \"npm run dev:web\" \"npm run electron:dev\"",
+    "dev:desktop": "concurrently -n web,desktop -c cyan,magenta --kill-others-on-fail \"npm run dev:web\" \"npm run electron:dev\"",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
@@ -256,7 +256,8 @@
       "dist/**/*",
       ".nuxt/**/*",
       "release/**/*",
-      "build/**/*"
+      "build/**/*",
+      "electron/preload.js"
     ],
     "delay": 1000,
     "verbose": false,

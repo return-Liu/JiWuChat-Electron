@@ -8,7 +8,6 @@ const {
   protocol,
   net,
   Tray,
-  Menu,
   session,
   shell,
 } = require("electron");
@@ -16,6 +15,19 @@ const path = require("path");
 const { pathToFileURL } = require("url");
 const isDev = process.env.NODE_ENV === "development";
 const fs = require("fs");
+
+// ============= 单实例锁 =============
+// 重复启动会产生多套窗口和多个系统托盘图标（任务栏出现多个托盘）。
+// 开发模式跳过：nodemon 重启时旧进程可能还没释放锁，避免新实例被挡住。
+const hasSingleInstanceLock = isDev ? true : app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else if (!isDev) {
+  // 第二个实例被拦下时，把已有实例的主窗口唤到前台
+  app.on("second-instance", () => {
+    showMainWindow();
+  });
+}
 
 
 // ============= 忽略 stdout/stderr 管道断开（EPIPE）=============
@@ -163,6 +175,7 @@ const WINDOW_SIZES = {
   versions: { width: 820, height: 640 },
   "admin-updatelogs": { width: 960, height: 700 },
   "admin-moderation": { width: 1080, height: 720 },
+  "admin-users": { width: 1080, height: 720 },
   call: { width: 900, height: 640 },
   default: { width: 1200, height: 700 },
 };
@@ -358,6 +371,168 @@ function toggleMainWindow() {
   }
 }
 
+// ============= 托盘右键菜单（自绘）=============
+// 原生 Menu 的悬浮高亮由系统绘制、无法关闭，这里改用无边框透明窗口自绘：
+// 鼠标悬浮只改变文字颜色，不出现任何背景色块。
+let trayMenuWindow = null;
+
+const TRAY_MENU_HTML = `<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {
+    margin: 0;
+    padding: 6px;
+    background: transparent;
+    overflow: hidden;
+    user-select: none;
+    font-family: system-ui, "Microsoft YaHei", sans-serif;
+  }
+  .menu {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: #ffffff;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  }
+  .item {
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #1a1a1a;
+    font-size: 13px;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.15s ease;
+  }
+  /* 悬浮只改文字颜色，不出现背景 */
+  .item:hover,
+  .item:focus-visible {
+    background: transparent;
+    color: #6366f1;
+    outline: none;
+  }
+  .sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: rgba(0, 0, 0, 0.06);
+  }
+</style>
+</head>
+<body>
+  <div class="menu">
+    <button class="item" data-action="reload">重载</button>
+    <div class="sep"></div>
+    <button class="item" data-action="quit">退出</button>
+  </div>
+  <script>
+    document.querySelectorAll(".item").forEach(function (el) {
+      el.addEventListener("click", function () {
+        if (window.trayMenu) window.trayMenu.action(el.dataset.action);
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && window.trayMenu) window.trayMenu.close();
+    });
+  </script>
+</body>
+</html>`;
+
+function createTrayMenuWindow() {
+  trayMenuWindow = new BrowserWindow({
+    width: 148,
+    height: 96,
+    frame: false,
+    transparent: true,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    show: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, "tray-menu-preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+    },
+  });
+
+  trayMenuWindow.loadURL(
+    "data:text/html;charset=utf-8," + encodeURIComponent(TRAY_MENU_HTML),
+  );
+  // 失焦即收起，行为与原生菜单一致
+  trayMenuWindow.on("blur", () => hideTrayMenu());
+  trayMenuWindow.on("closed", () => {
+    trayMenuWindow = null;
+  });
+}
+
+/** 在托盘图标上方（任务栏在顶部时下方）弹出菜单 */
+function showTrayMenu() {
+  if (!tray || tray.isDestroyed()) return;
+  if (!trayMenuWindow || trayMenuWindow.isDestroyed()) createTrayMenuWindow();
+  if (!trayMenuWindow) return;
+
+  const trayBounds = tray.getBounds();
+  const { width, height } = trayMenuWindow.getBounds();
+  const anchor = {
+    x: Math.round(trayBounds.x + trayBounds.width / 2),
+    y: Math.round(trayBounds.y + trayBounds.height / 2),
+  };
+  const workArea = screen.getDisplayNearestPoint(anchor).workArea;
+
+  let x = Math.round(anchor.x - width / 2);
+  x = Math.max(workArea.x + 4, Math.min(x, workArea.x + workArea.width - width - 4));
+
+  let y = trayBounds.y - height + 4;
+  if (y < workArea.y) y = trayBounds.y + trayBounds.height + 4;
+
+  const reveal = () => {
+    if (!trayMenuWindow || trayMenuWindow.isDestroyed()) return;
+    trayMenuWindow.setPosition(x, y, false);
+    trayMenuWindow.show();
+    trayMenuWindow.focus();
+  };
+
+  // 首次弹出时页面可能还在加载，等加载完再显示，避免白屏闪烁
+  if (trayMenuWindow.webContents.isLoading()) {
+    trayMenuWindow.webContents.once("did-finish-load", reveal);
+  } else {
+    reveal();
+  }
+}
+
+function hideTrayMenu() {
+  if (trayMenuWindow && !trayMenuWindow.isDestroyed() && trayMenuWindow.isVisible()) {
+    trayMenuWindow.hide();
+  }
+}
+
+ipcMain.on("tray-menu-action", (_event, action) => {
+  hideTrayMenu();
+  if (action === "reload") {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.reload();
+    }
+  } else if (action === "quit") {
+    isQuitting = true;
+    app.quit();
+  }
+});
+
+ipcMain.on("tray-menu-close", () => hideTrayMenu());
+
 /**
  * 创建系统托盘图标与菜单。
  */
@@ -373,29 +548,10 @@ function createTray() {
   tray = new Tray(icon);
   tray.setToolTip("极物聊天");
 
-  const contextMenu = Menu.buildFromTemplate([
-    {
-      label: "重载",
-      click: () => {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.reload();
-        }
-      },
-    },
-    { type: "separator" },
-    {
-      label: "退出",
-      click: () => {
-        isQuitting = true;
-        app.quit();
-      },
-    },
-  ]);
-
-  tray.setContextMenu(contextMenu);
-
   // 点击托盘图标：切换主窗口显示/隐藏（Windows/Linux）
   tray.on("click", () => toggleMainWindow());
+  // 右键：弹出自绘菜单（原生菜单项的悬浮高亮由系统绘制，无法关闭）
+  tray.on("right-click", () => showTrayMenu());
 
   console.log("[托盘] 系统托盘已创建");
 }
@@ -1117,6 +1273,23 @@ function handleOAuthCallback(url) {
 }
 
 app.whenReady().then(() => {
+  // 未拿到单实例锁：正在退出的重复实例，不再创建托盘与窗口
+  if (!hasSingleInstanceLock) return;
+
+  // 开发模式：preload 变化不重启主进程（nodemon 已 ignore），只重载窗口。
+  // 主进程重启会丢掉会话、窗口与托盘状态，体验上像是「应用突然重启」。
+  if (isDev) {
+    try {
+      fs.watch(path.join(__dirname, "preload.js"), () => {
+        BrowserWindow.getAllWindows().forEach((win) => {
+          if (!win.isDestroyed()) win.webContents.reload();
+        });
+      });
+    } catch (error) {
+      console.warn("[开发模式] preload 监听失败:", error?.message || error);
+    }
+  }
+
   // 生产环境注册自定义协议处理器（映射到 dist 目录）
   if (!isDev) {
     registerAppProtocol();
@@ -1216,8 +1389,12 @@ app.on("window-all-closed", () => {
   }
 });
 
-// 应用退出前销毁托盘，避免残留图标
+// 应用退出前销毁托盘与自绘菜单窗口，避免残留图标
 app.on("will-quit", () => {
+  if (trayMenuWindow && !trayMenuWindow.isDestroyed()) {
+    trayMenuWindow.destroy();
+    trayMenuWindow = null;
+  }
   if (tray && !tray.isDestroyed()) {
     tray.destroy();
     tray = null;
